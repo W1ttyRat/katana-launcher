@@ -1,0 +1,32 @@
+# Launcher design
+
+## Goals
+- Replace Nova with an own home screen that matches the wallpaper and keeps it visible.
+- Reuse the glass icon style for every app without needing an icon pack.
+- Host the existing widgets (and any other widget).
+
+## Non-goals (for now)
+- Notification shade gesture, double-tap to lock (need accessibility service or hidden APIs).
+- Icon pack support for third-party packs, cloud sync, multiple home pages beyond a simple pager.
+
+## Architecture
+One APK, `com.local.katana`:
+- `ClockWidget`, `AnalogWidget`: existing widget providers.
+- `WeatherJob`: JobScheduler job, every 30 min, Open-Meteo temperature from cached coordinates.
+- `MainActivity`: currently permission and info screen; becomes `SettingsActivity`.
+- New `LauncherActivity`: HOME/DEFAULT category, `singleTask`, `windowShowWallpaper` theme, transparent background.
+- New `AppRepo`: queries `PackageManager` for `ACTION_MAIN/CATEGORY_LAUNCHER` activities, listens for package add/remove.
+- New `IconRenderer`: composes the glass tile around each app icon (same look as the icon pack), cached on disk.
+- New `HomeStore`: home layout (cells, dock, folders) persisted as JSON in app files.
+- New `WidgetHost`: `AppWidgetHost` + `AppWidgetManager.bindAppWidgetIdIfAllowed`.
+- Drawer: swipe-up panel with search field over a blurred/dim wallpaper.
+
+## Key decisions
+- Plain Android views, no libraries, to keep the APK small and the build Gradle-free.
+- Weather uses cached foreground location plus background location permission, 30 min period (JobScheduler minimum is 15).
+- Widget animations are cross-fade ViewFlippers because RemoteViews cannot run arbitrary animations.
+
+## Risks
+- HyperOS restricts background work and auto-start; the weather job and widget animations may need battery "No restrictions".
+- Setting the default home app and re-binding widgets after install varies by OS version.
+- Device-only behavior (gestures, wallpaper, widget binding) can only be verified on the phone, via adb and Phone Link.

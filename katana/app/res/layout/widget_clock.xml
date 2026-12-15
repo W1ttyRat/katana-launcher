@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical"
+    android:padding="20dp" android:background="@drawable/bg_card">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom">
+    <TextClock android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+        android:textSize="54sp" android:textColor="#E8E6FF" android:fontFamily="sans-serif-light"
+        android:shadowColor="#FF8F86FF" android:shadowRadius="18" android:includeFontPadding="false"/>
+        <TextView android:id="@+id/temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textSize="28sp" android:textColor="#FF2D8A" android:fontFamily="sans-serif-light" android:shadowColor="#99FF2D8A" android:shadowRadius="12" android:paddingBottom="8dp"/>
+    </LinearLayout>
+    <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:format24Hour="EEEE, d MMMM" android:format12Hour="EEEE, d MMMM"
+        android:textSize="14sp" android:textColor="#FF2D8A" android:letterSpacing="0.1"
+        android:shadowColor="#99FF2D8A" android:shadowRadius="10"/>
+    <ViewFlipper android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="12dp"
+        android:autoStart="true" android:flipInterval="1500"
+        android:inAnimation="@anim/fade_in" android:outAnimation="@anim/fade_out">
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/glow1"/>
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/glow2"/>
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/glow3"/>
+    </ViewFlipper>
+</LinearLayout>
