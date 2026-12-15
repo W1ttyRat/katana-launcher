@@ -22,6 +22,7 @@ One APK, `com.local.katana`:
 - Drawer: swipe-up panel with search field over a blurred/dim wallpaper.
 
 ## Key decisions
+- Language: Java only. Kotlin was considered and rejected for now; Rust was rejected because a launcher is UI-bound and would still need Java bindings.
 - Plain Android views, no libraries, to keep the APK small and the build Gradle-free.
 - Weather uses cached foreground location plus background location permission, 30 min period (JobScheduler minimum is 15).
 - Widget animations are cross-fade ViewFlippers because RemoteViews cannot run arbitrary animations.

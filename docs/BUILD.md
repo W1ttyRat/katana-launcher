@@ -9,4 +9,4 @@ powershell -NoProfile -File katana\build.ps1
 
 Requirements: phone connected over USB with USB debugging and "Install via USB" (Xiaomi) enabled.
 The debug keystore is generated on first build (`katana/debug.keystore`, not committed).
-Migrate to Gradle if the launcher grows past a handful of classes (see issue 014).
+Migrate to Gradle if the launcher grows past a handful of classes (see #14).
