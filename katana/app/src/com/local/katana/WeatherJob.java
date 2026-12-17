@@ -1,4 +1,4 @@
-// Fetches current temperature from Open-Meteo for the coordinates cached by MainActivity, then refreshes the widget.
+// Refreshes coordinates from the last known location, fetches current temperature from Open-Meteo, then refreshes the widget.
 package com.local.katana;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
@@ -6,6 +6,8 @@ import android.app.job.JobScheduler;
 import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
+import android.location.Location;
+import android.location.LocationManager;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -18,9 +20,20 @@ public class WeatherJob extends JobService {
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
         js.schedule(new JobInfo.Builder(2, cn).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build()); // refresh now
     }
+    static Location lastKnown(Context c) {
+        LocationManager lm = c.getSystemService(LocationManager.class);
+        Location best = null;
+        for (String p : lm.getProviders(true)) { Location l = lm.getLastKnownLocation(p); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; }
+        return best;
+    }
+    static void saveCoords(Context c, Location l) {
+        c.getSharedPreferences("w", 0).edit().putString("lat", String.valueOf(l.getLatitude())).putString("lon", String.valueOf(l.getLongitude())).apply();
+    }
     @Override public boolean onStartJob(JobParameters p) {
         new Thread(() -> {
             try {
+                // Without background location this is denied or null; the last cached coordinates are used instead.
+                try { Location l = lastKnown(this); if (l != null) saveCoords(this, l); } catch (SecurityException e) { }
                 android.content.SharedPreferences sp = getSharedPreferences("w", 0);
                 if (sp.contains("lat")) {
                     String u = "https://api.open-meteo.com/v1/forecast?current=temperature_2m&latitude=" + sp.getString("lat", "") + "&longitude=" + sp.getString("lon", "");
