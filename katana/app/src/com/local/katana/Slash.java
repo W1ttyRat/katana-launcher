@@ -1,6 +1,7 @@
 // Blade slash, game style: a glowing cut strikes through the middle of a view at a slight angle, sparks burst off it, and the view splits open from the cut. Settings per place and speed live in the "home" prefs.
 package com.local.katana;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
@@ -27,8 +28,10 @@ class Slash {
     /** Whether a place plays: its toggle (launch is off by default), and never in power saving. Plays even with system animations off, by choice. */
     static boolean on(Context c, String place) {
         if (c.getSystemService(PowerManager.class).isPowerSaveMode()) return false;
-        return c.getSharedPreferences("home", 0).getBoolean(place, !LAUNCH.equals(place));
+        return enabled(c.getSharedPreferences("home", 0), place);
     }
+    /** The place's toggle alone: launch is off by default, the rest on. */
+    static boolean enabled(SharedPreferences p, String place) { return p.getBoolean(place, !LAUNCH.equals(place)); }
     static int ms(Context c) { return c.getSharedPreferences("home", 0).getInt(SPEED, 250); }
 
     /** Plays the slash over v. With clip, v stays hidden but for the glowing cut, then opens outward from it. end may be null. */
@@ -113,7 +116,7 @@ class Slash {
         running.put(v, finish);
         Choreographer.getInstance().postFrameCallback(tick[0]);
     }
-    private static final java.util.WeakHashMap<View, Runnable> running = new java.util.WeakHashMap<>();
+    static final java.util.WeakHashMap<View, Runnable> running = new java.util.WeakHashMap<>();
 
     private static float strike(float t) { float x = Math.min(1, t / STRIKE); return 1 - (1 - x) * (1 - x); } // gentler brake than out(), so the cut doesn't stall
     private static float out(float x) { return 1 - (1 - x) * (1 - x) * (1 - x); } // ease out: fast, then braking
@@ -145,14 +148,14 @@ class Slash {
     }
 
     /** Clips polygon pts (x, y pairs) to the half-plane a*x + b*y <= c. */
-    private static float[] keep(float[] pts, float a, float b, float c) {
+    static float[] keep(float[] pts, float a, float b, float c) {
         float[] o = new float[pts.length + 4];
         int n = 0;
         for (int i = 0; i < pts.length; i += 2) {
             int j = (i + 2) % pts.length;
             float da = a * pts[i] + b * pts[i + 1] - c, db = a * pts[j] + b * pts[j + 1] - c;
             if (da <= 0) { o[n++] = pts[i]; o[n++] = pts[i + 1]; }
-            if ((da < 0) != (db < 0) && da != db) { // edge crosses the line
+            if (da < 0 && db > 0 || da > 0 && db < 0) { // edge strictly crosses the line; a corner on it was kept above
                 float k = da / (da - db);
                 o[n++] = pts[i] + k * (pts[j] - pts[i]); o[n++] = pts[i + 1] + k * (pts[j + 1] - pts[i + 1]);
             }

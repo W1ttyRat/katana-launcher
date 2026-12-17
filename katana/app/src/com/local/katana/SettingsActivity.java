@@ -152,7 +152,7 @@ public class SettingsActivity extends Activity {
 
     /** Row with a switch for one slash place; the default comes from Slash (launch off, the rest on). */
     private View toggle(SharedPreferences hp, String key, String title, String summary) {
-        boolean on = hp.getBoolean(key, !Slash.LAUNCH.equals(key));
+        boolean on = Slash.enabled(hp, key);
         android.widget.Switch s = new android.widget.Switch(this);
         s.setChecked(on); s.setClickable(false); s.setFocusable(false); // the whole row toggles
         View r = row(R.drawable.ic_palette, title, summary, true, s, () -> { hp.edit().putBoolean(key, !on).apply(); render(); });

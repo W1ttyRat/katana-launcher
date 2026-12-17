@@ -292,6 +292,7 @@ public class LauncherActivity extends Activity {
 
     /** Launches the app, after a short slash over its icon when that is on; then runs after (may be null). */
     private void launch(AppRepo.App a, View v, Runnable after) {
+        if (Slash.running.containsKey(v)) return; // a second tap mid-slash would launch twice
         Runnable go = () -> { repo.launch(a, v); if (after != null) after.run(); };
         if (Slash.on(this, Slash.LAUNCH)) Slash.play(v, Slash.ms(this) * 3 / 5, false, go); // ~150 ms at the default speed
         else go.run();
