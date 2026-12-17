@@ -10,6 +10,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Point;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.SizeF;
@@ -217,12 +218,34 @@ public class LauncherActivity extends Activity {
 
     /** Moves a dragged widget so the cell it was grabbed by lands on the drop cell; dropping it in place opens its menu. */
     private boolean dropWidget(int[] w, int cell) {
-        int row = cell / HomeStore.COLS - dragOffset / HomeStore.COLS, col = cell % HomeStore.COLS - dragOffset % HomeStore.COLS;
+        if (cell >= HomeStore.GRID) return false;
+        // clamp, so a drop near an edge snaps into the grid instead of failing
+        int row = Math.max(0, Math.min(HomeStore.ROWS - w[3], cell / HomeStore.COLS - dragOffset / HomeStore.COLS));
+        int col = Math.max(0, Math.min(HomeStore.COLS - w[2], cell % HomeStore.COLS - dragOffset % HomeStore.COLS));
         int to = row * HomeStore.COLS + col;
-        if (cell >= HomeStore.GRID || row < 0 || col < 0 || !fits(to, w[2], w[3], w)) return false;
         if (to == w[1]) { grid.post(() -> widgetMenu(w, widgets.getAppWidgetInfo(w[0]))); return false; }
+        // icons under the new spot move to the nearest free cells; other widgets are never moved
+        List<Integer> bumped = new ArrayList<>(), spots = new ArrayList<>();
+        for (int i = 0; i < HomeStore.GRID; i++) {
+            int r = i / HomeStore.COLS - row, c = i % HomeStore.COLS - col; int[] o = home.widgetAt(i);
+            boolean inside = r >= 0 && r < w[3] && c >= 0 && c < w[2];
+            if (inside && o != null && o != w) { noRoom(); return false; }
+            if (inside && home.cells[i] != null) bumped.add(i);
+            else if (!inside && (o == null || o == w) && home.cells[i] == null) spots.add(i);
+        }
+        if (bumped.size() > spots.size()) { noRoom(); return false; }
+        for (int b : bumped) {
+            Integer best = null;
+            for (Integer sp : spots) if (best == null || dist(sp, b) < dist(best, b)) best = sp;
+            home.cells[best] = home.cells[b]; home.cells[b] = null; spots.remove(best);
+        }
         w[1] = to; home.save(); return true;
     }
+    private static int dist(int a, int b) {
+        int r = a / HomeStore.COLS - b / HomeStore.COLS, c = a % HomeStore.COLS - b % HomeStore.COLS;
+        return r * r + c * c;
+    }
+    private void noRoom() { Toast.makeText(this, "No room there", Toast.LENGTH_SHORT).show(); }
 
     /** A missing app's cell is kept (it may come back) but shown empty, so it can be reused. */
     private boolean free(int cell) { return home.cells[cell] == null || !repo.byKey.containsKey(home.cells[cell]); }
@@ -323,7 +346,11 @@ public class LauncherActivity extends Activity {
             final Runnable press = () -> { // long press picks the widget up; dropping it in place opens its menu
                 longPressed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 dragOffset = Math.min(w[3] - 1, (int) (y * w[3] / getHeight())) * HomeStore.COLS + Math.min(w[2] - 1, (int) (x * w[2] / getWidth()));
-                drag(this, w);
+                startDragAndDrop(ClipData.newPlainText("widget", String.valueOf(w[0])), new View.DragShadowBuilder(this) {
+                    @Override public void onProvideShadowMetrics(Point size, Point touch) { // shadow stays where it was grabbed, matching dragOffset
+                        super.onProvideShadowMetrics(size, touch); touch.set((int) x, (int) y);
+                    }
+                }, w, 0);
                 setVisibility(View.INVISIBLE);
             };
             @Override public boolean onInterceptTouchEvent(MotionEvent e) { track(e); return longPressed; } // after a long press the widget gets CANCEL, not a click
