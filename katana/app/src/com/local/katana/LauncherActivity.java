@@ -308,9 +308,13 @@ public class LauncherActivity extends Activity {
 
     private void addWidget(AppWidgetProviderInfo p, int cell) {
         int[] s = cellSize(p);
-        if (!fits(cell, s[0], s[1], null)) { Toast.makeText(this, "No room for a " + s[0] + "x" + s[1] + " widget here", Toast.LENGTH_SHORT).show(); return; }
+        // nearest free spot to the pressed cell, so a wide widget pressed near the right edge still fits
+        int want = Math.min(cell / HomeStore.COLS, HomeStore.ROWS - s[1]) * HomeStore.COLS + Math.min(cell % HomeStore.COLS, HomeStore.COLS - s[0]);
+        int at = -1;
+        for (int i = 0; i < HomeStore.GRID; i++) if (fits(i, s[0], s[1], null) && (at < 0 || dist(i, want) < dist(at, want))) at = i;
+        if (at < 0) { Toast.makeText(this, "No room for a " + s[0] + "x" + s[1] + " widget", Toast.LENGTH_SHORT).show(); return; }
         int id = host.allocateAppWidgetId();
-        pending = new int[] { id, cell, s[0], s[1] };
+        pending = new int[] { id, at, s[0], s[1] };
         if (widgets.bindAppWidgetIdIfAllowed(id, p.getProfile(), p.provider, null)) configure();
         else startActivityForResult(new Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
