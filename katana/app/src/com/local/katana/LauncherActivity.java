@@ -140,7 +140,7 @@ public class LauncherActivity extends Activity {
                 AppRepo.App a = shown.get(i);
                 if (v == null) v = item();
                 bind(v, a);
-                v.setOnClickListener(x -> { repo.launch(a, x); showDrawer(false); });
+                v.setOnClickListener(x -> launch(a, x, () -> showDrawer(false)));
                 v.setOnLongClickListener(x -> { appMenu(x, a, null, () -> { drag(x, a.key); showDrawer(false); }); return true; });
                 return v;
             }
@@ -261,6 +261,10 @@ public class LauncherActivity extends Activity {
         int rim = getSharedPreferences("home", 0).getInt("rim", 0); // may have changed in SettingsActivity
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
     }
+    @Override protected void onRestart() { // back from an app or the lock screen: home wipes in along the slash
+        super.onRestart();
+        if (!drawerOpen && Slash.on(this, Slash.HOME)) Slash.play(desk, Slash.ms(this), true, null);
+    }
     @Override protected void onStop() { host.stopListening(); super.onStop(); }
     @Override protected void onDestroy() { repo.close(); icons.close(); super.onDestroy(); }
 
@@ -271,14 +275,29 @@ public class LauncherActivity extends Activity {
         desk.animate().alpha(show ? 0 : 1).setDuration(200);
         if (show) {
             search.setText(""); list.setSelection(0);
-            drawer.setVisibility(View.VISIBLE); drawer.setAlpha(0); drawer.setTranslationY(dp(48));
-            drawer.animate().alpha(1).translationY(0).setDuration(200);
+            drawer.setVisibility(View.VISIBLE);
+            if (Slash.on(this, Slash.LIST)) {
+                drawer.animate().cancel(); drawer.setAlpha(1); drawer.setTranslationY(0); // a cancelled close leaves the list faded and low
+                Slash.play(drawer, Slash.ms(this), true, null);
+            } else {
+                drawer.setAlpha(0); drawer.setTranslationY(dp(48));
+                drawer.animate().alpha(1).translationY(0).setDuration(200);
+            }
         } else {
             hideKeyboard(search);
             search.clearFocus();
             drawer.animate().alpha(0).translationY(dp(48)).setDuration(200).withEndAction(() -> drawer.setVisibility(View.GONE));
         }
     }
+
+    /** Launches the app, after a short slash over its icon when that is on; then runs after (may be null). */
+    private void launch(AppRepo.App a, View v, Runnable after) {
+        Runnable go = () -> { repo.launch(a, v); if (after != null) after.run(); };
+        if (Slash.on(this, Slash.LAUNCH)) Slash.play(v, Slash.ms(this) * 3 / 5, false, go); // ~150 ms at the default speed
+        else go.run();
+    }
+    /** Slash for a menu or dialog: clip wipes in a dialog window; a popup menu only gets the blade over its icon. */
+    private void slashMenu(View v, boolean clip) { if (Slash.on(this, Slash.MENU)) Slash.play(v, Slash.ms(this), clip, null); }
 
     private void blur(boolean on) {
         WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -298,7 +317,7 @@ public class LauncherActivity extends Activity {
             AppRepo.App a = repo.byKey.get(k);
             if (a == null) continue; // uninstalled: kept in case it comes back
             View v = item(); bind(v, a);
-            v.setOnClickListener(x -> { repo.launch(a, x); closeFolder(); });
+            v.setOnClickListener(x -> launch(a, x, this::closeFolder));
             // dragging out drops the app on home or Remove; the popup closes so the grid gets the drop
             v.setOnLongClickListener(x -> { appMenu(x, a, () -> home.takeOut(key, k), () -> { drag(x, new String[] { key, k }); closeFolder(); }); return true; });
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
@@ -406,7 +425,7 @@ public class LauncherActivity extends Activity {
             v.setOnLongClickListener(x -> { drag(x, cell); x.setVisibility(View.INVISIBLE); return true; }); // move, or drop on Remove
         } else if (a != null) {
             v = item(); bind(v, a);
-            v.setOnClickListener(x -> repo.launch(a, x));
+            v.setOnClickListener(x -> launch(a, x, null));
             v.setOnLongClickListener(x -> { appMenu(x, a, () -> home.clear(cell), () -> { drag(x, cell); x.setVisibility(View.INVISIBLE); }); return true; });
         }
         if (v != null) {
@@ -503,9 +522,9 @@ public class LauncherActivity extends Activity {
     }
 
     private void homeMenu(int cell) {
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        slashMenu(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setItems(new String[] { "Add widget", "Settings" }, (d, w) -> { if (w == 0) pickWidget(cell); else startActivity(new Intent(this, SettingsActivity.class)); })
-                .show();
+                .show().getWindow().getDecorView(), true);
     }
 
     // ---- widgets ----
@@ -524,10 +543,10 @@ public class LauncherActivity extends Activity {
                 .thenComparing(i -> names[i], String.CASE_INSENSITIVE_ORDER));
         String[] sorted = new String[names.length];
         for (int i = 0; i < order.length; i++) sorted[i] = names[order[i]];
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        slashMenu(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Widgets")
                 .setItems(sorted, (d, w) -> addWidget(ps.get(order[w]), cell))
-                .show();
+                .show().getWindow().getDecorView(), true);
     }
 
     /** Default size in cells: the provider's target size, else enough cells for its minimum size. */
@@ -630,13 +649,13 @@ public class LauncherActivity extends Activity {
         String[] items = new String[sizes.size() + 1];
         items[0] = "Remove";
         for (int i = 0; i < sizes.size(); i++) items[i + 1] = "Resize to " + sizes.get(i)[0] + "x" + sizes.get(i)[1];
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        slashMenu(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(info.loadLabel(getPackageManager()) + " (" + w[2] + "x" + w[3] + ")")
                 .setItems(items, (d, i) -> {
                     if (i == 0) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); }
                     else { w[2] = sizes.get(i - 1)[0]; w[3] = sizes.get(i - 1)[1]; cover(w); }
                     home.save(); buildGrid();
-                }).show();
+                }).show().getWindow().getDecorView(), true);
     }
 
     // ---- app menu ----
@@ -670,6 +689,7 @@ public class LauncherActivity extends Activity {
         m.setOnDismissListener(x -> menu = null);
         menu = m; menuOwner = v; menuDrag = dragIt;
         m.show();
+        slashMenu(v, false); // PopupMenu does not expose its window, so the blade crosses the pressed icon
     }
 
     private void addToHome(AppRepo.App a) {

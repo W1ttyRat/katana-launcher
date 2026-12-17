@@ -1,4 +1,4 @@
-// Launcher settings: location for the temperature, default home app, battery exemption and icon border. Opened from the home long-press menu.
+// Launcher settings: location for the temperature, default home app, battery exemption, icon border and blade slash toggles and speed. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -84,6 +84,24 @@ public class SettingsActivity extends Activity {
                         .setSingleChoiceItems(IconRenderer.STYLES, rim, (d, w) -> { hp.edit().putInt("rim", w).apply(); d.dismiss(); render(); }) // launcher applies it on resume
                         .show()));
 
+        int speed = 0;
+        for (int i = 0; i < Slash.MS.length; i++) if (Slash.MS[i] == Slash.ms(this)) speed = i;
+        int sel = speed;
+        section("Blade slash",
+                toggle(hp, Slash.LIST, "Opening the app list", "Cut wipes the list in"),
+                toggle(hp, Slash.LAUNCH, "Launching an app", "Adds about 150 ms before the app opens"),
+                toggle(hp, Slash.HOME, "Returning home", "Home wipes in after unlock or leaving an app"),
+                toggle(hp, Slash.MENU, "Dialogs and menus", "Long-press and widget menus"),
+                row(R.drawable.ic_palette, "Speed", Slash.SPEEDS[sel], true, chevron(), () -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle("Slash speed")
+                        .setSingleChoiceItems(Slash.SPEEDS, sel, (d, w) -> { hp.edit().putInt(Slash.SPEED, Slash.MS[w]).apply(); d.dismiss(); render(); })
+                        .show()));
+        if (getSystemService(PowerManager.class).isPowerSaveMode()) {
+            TextView off = text("Slashes are paused while power saving is on.", 13, PINK);
+            off.setPadding(dp(8), 0, dp(8), dp(16));
+            list.addView(off);
+        }
+
         TextView note = text("To use Katana icons in Nova, open Nova Settings > Look & feel > Icon style > Icon theme and pick Katana Theme.", 13, SUB);
         note.setPadding(dp(8), dp(24), dp(8), 0); note.setAlpha(0.7f);
         list.addView(note);
@@ -129,6 +147,16 @@ public class SettingsActivity extends Activity {
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         r.addView(trailing);
         r.setOnClickListener(v -> tap.run());
+        return r;
+    }
+
+    /** Row with a switch for one slash place; the default comes from Slash (launch off, the rest on). */
+    private View toggle(SharedPreferences hp, String key, String title, String summary) {
+        boolean on = hp.getBoolean(key, !Slash.LAUNCH.equals(key));
+        android.widget.Switch s = new android.widget.Switch(this);
+        s.setChecked(on); s.setClickable(false); s.setFocusable(false); // the whole row toggles
+        View r = row(R.drawable.ic_palette, title, summary, true, s, () -> { hp.edit().putBoolean(key, !on).apply(); render(); });
+        r.setContentDescription(title + ", " + (on ? "on" : "off"));
         return r;
     }
 
