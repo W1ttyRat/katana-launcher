@@ -59,8 +59,9 @@ public class LauncherActivity extends Activity {
         home = new HomeStore(this);
         widgets = AppWidgetManager.getInstance(this);
         host = new AppWidgetHost(this, HOST_ID);
+        if (b != null) pending = b.getIntArray("pending"); // recreated while a widget was being bound or configured
         for (int id : host.getAppWidgetIds()) { // free ids left by an interrupted add
-            boolean used = false;
+            boolean used = pending != null && pending[0] == id;
             for (int[] w : home.widgets) used |= w[0] == id;
             if (!used) host.deleteAppWidgetId(id);
         }
@@ -230,8 +231,8 @@ public class LauncherActivity extends Activity {
             int r = i / HomeStore.COLS - row, c = i % HomeStore.COLS - col; int[] o = home.widgetAt(i);
             boolean inside = r >= 0 && r < w[3] && c >= 0 && c < w[2];
             if (inside && o != null && o != w) { noRoom(); return false; }
-            if (inside && home.cells[i] != null) bumped.add(i);
-            else if (!inside && (o == null || o == w) && home.cells[i] == null) spots.add(i);
+            if (inside && !free(i)) bumped.add(i);
+            else if (!inside && (o == null || o == w) && free(i)) spots.add(i);
         }
         if (bumped.size() > spots.size()) { noRoom(); return false; }
         for (int b : bumped) {
@@ -239,7 +240,7 @@ public class LauncherActivity extends Activity {
             for (Integer sp : spots) if (best == null || dist(sp, b) < dist(best, b)) best = sp;
             home.cells[best] = home.cells[b]; home.cells[b] = null; spots.remove(best);
         }
-        w[1] = to; home.save(); return true;
+        w[1] = to; cover(w); home.save(); return true;
     }
     private static int dist(int a, int b) {
         int r = a / HomeStore.COLS - b / HomeStore.COLS, c = a % HomeStore.COLS - b % HomeStore.COLS;
@@ -329,6 +330,11 @@ public class LauncherActivity extends Activity {
         else placePending();
     }
 
+    @Override protected void onSaveInstanceState(Bundle o) {
+        super.onSaveInstanceState(o);
+        if (pending != null) o.putIntArray("pending", pending);
+    }
+
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (pending == null || (req != REQ_BIND && req != REQ_CONFIG)) return;
@@ -340,8 +346,12 @@ public class LauncherActivity extends Activity {
     private void placePending() {
         int[] w = pending; pending = null;
         if (!fits(w[1], w[2], w[3], null)) { host.deleteAppWidgetId(w[0]); return; } // grid changed meanwhile
-        for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) home.cells[w[1] + r * HomeStore.COLS + c] = null; // drop hidden missing-app keys
-        home.widgets.add(w); home.save(); buildGrid();
+        cover(w); home.widgets.add(w); home.save(); buildGrid();
+    }
+
+    /** Drops hidden missing-app keys under a widget, so a reinstalled app never ends up stuck beneath it. */
+    private void cover(int[] w) {
+        for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) home.cells[w[1] + r * HomeStore.COLS + c] = null;
     }
 
     private View widgetView(int[] w, AppWidgetProviderInfo info) {
@@ -379,6 +389,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void widgetMenu(int[] w, AppWidgetProviderInfo info) {
+        if (info == null) return; // provider uninstalled during the drag; the rebuild drops the widget
         boolean hz = (info.resizeMode & AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0, vt = (info.resizeMode & AppWidgetProviderInfo.RESIZE_VERTICAL) != 0;
         List<int[]> sizes = new ArrayList<>();
         for (int h = 1; h <= HomeStore.ROWS; h++)
@@ -391,7 +402,7 @@ public class LauncherActivity extends Activity {
                 .setTitle(info.loadLabel(getPackageManager()) + " (" + w[2] + "x" + w[3] + ")")
                 .setItems(items, (d, i) -> {
                     if (i == 0) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); }
-                    else { w[2] = sizes.get(i - 1)[0]; w[3] = sizes.get(i - 1)[1]; }
+                    else { w[2] = sizes.get(i - 1)[0]; w[3] = sizes.get(i - 1)[1]; cover(w); }
                     home.save(); buildGrid();
                 }).show();
     }
