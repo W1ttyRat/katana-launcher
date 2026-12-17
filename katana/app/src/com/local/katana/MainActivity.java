@@ -24,8 +24,12 @@ public class MainActivity extends Activity {
     private void onCoarse() {
         WeatherJob.schedule(this); // job picks up a location later even if there is no fix yet
         locate();
-        // Android only allows background location as a separate second request (opens the settings page).
-        if (!granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 2);
+        // Android only allows background location as a separate second request (opens the settings page). Ask once, so a "while using" choice is respected.
+        android.content.SharedPreferences sp = getSharedPreferences("w", 0);
+        if (!granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION) && !sp.getBoolean("askedBg", false)) {
+            sp.edit().putBoolean("askedBg", true).apply();
+            requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 2);
+        }
     }
     private void locate() {
         Location best = WeatherJob.lastKnown(this);
