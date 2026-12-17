@@ -71,7 +71,7 @@ public class LauncherActivity extends Activity {
         root.addView(desk, new FrameLayout.LayoutParams(-1, -1));
         grid = new GridLayout(this);
         grid.setColumnCount(HomeStore.COLS); grid.setRowCount(HomeStore.ROWS);
-        int pad = dp(8); grid.setPadding(pad, dp(80), pad, 0); // top space holds the Remove bar, so it never covers a cell
+        int pad = dp(8); grid.setPadding(pad, dp(8), pad, 0); // the Remove bar overlays the top row while dragging; drops on the rest of that row still land
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(-1, -1);
         gp.bottomMargin = dp(108); // room for the dock
         desk.addView(grid, gp);
