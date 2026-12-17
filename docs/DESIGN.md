@@ -18,7 +18,7 @@ One APK, `com.local.katana`:
 - New `AppRepo`: queries `PackageManager` for `ACTION_MAIN/CATEGORY_LAUNCHER` activities, listens for package add/remove.
 - New `IconRenderer`: composes the glass tile around each app icon (same look as the icon pack), cached on disk.
 - New `HomeStore`: home layout (cells, dock, folders) persisted as JSON in app files.
-- New `WidgetHost`: `AppWidgetHost` + `AppWidgetManager.bindAppWidgetIdIfAllowed`.
+- Widget hosting lives in `LauncherActivity`: `AppWidgetHost` + `AppWidgetManager.bindAppWidgetIdIfAllowed`, placements in `widgets.json`.
 - Drawer: swipe-up panel with search field over a blurred/dim wallpaper.
 
 ## Key decisions
