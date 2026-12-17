@@ -286,7 +286,9 @@ public class LauncherActivity extends Activity {
         }
         Integer[] order = new Integer[names.length];
         for (int i = 0; i < order.length; i++) order[i] = i;
-        java.util.Arrays.sort(order, (x, y) -> names[x].compareToIgnoreCase(names[y]));
+        // Katana's own widgets first, then the rest by name
+        java.util.Arrays.sort(order, java.util.Comparator.<Integer, Boolean>comparing(i -> !getPackageName().equals(ps.get(i).provider.getPackageName()))
+                .thenComparing(i -> names[i], String.CASE_INSENSITIVE_ORDER));
         String[] sorted = new String[names.length];
         for (int i = 0; i < order.length; i++) sorted[i] = names[order[i]];
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
