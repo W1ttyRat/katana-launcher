@@ -13,7 +13,7 @@
 One APK, `com.local.katana`:
 - `ClockWidget`, `AnalogWidget`: existing widget providers.
 - `WeatherJob`: JobScheduler job, every 30 min, Open-Meteo temperature from cached coordinates.
-- `MainActivity`: currently permission and info screen; becomes `SettingsActivity`.
+- `SettingsActivity`: launcher settings (location, default home, battery exemption, icon border), opened from the home long-press menu.
 - New `LauncherActivity`: HOME/DEFAULT category, `singleTask`, `windowShowWallpaper` theme, transparent background.
 - New `AppRepo`: queries `PackageManager` for `ACTION_MAIN/CATEGORY_LAUNCHER` activities, listens for package add/remove.
 - New `IconRenderer`: composes the glass tile around each app icon (same look as the icon pack), cached on disk.

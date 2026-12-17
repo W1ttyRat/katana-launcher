@@ -1,0 +1,183 @@
+// Launcher settings: location for the temperature, default home app, battery exemption and icon border. Opened from the home long-press menu.
+package com.local.katana;
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.role.RoleManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+public class SettingsActivity extends Activity {
+    private LinearLayout list;
+
+    private static final int BG = 0xFF0D0E14, CARD = 0xFF181922, TEXT = 0xFFECEBF5, SUB = 0xFFA7A5C4, VIOLET = 0xFF8F86FF, PINK = 0xFFFF2D8A;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setNavigationBarColor(BG);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(BG);
+        sv.addView(list);
+        // target SDK 35 draws edge to edge, so keep content clear of the status and navigation bars
+        sv.setOnApplyWindowInsetsListener((v, in) -> {
+            android.graphics.Insets s = in.getInsets(WindowInsets.Type.systemBars());
+            list.setPadding(dp(16) + s.left, s.top + dp(48), dp(16) + s.right, s.bottom + dp(32));
+            return in;
+        });
+        setContentView(sv);
+        if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) onCoarse();
+    }
+
+    @Override protected void onResume() { super.onResume(); render(); } // statuses change in system screens
+
+    private void render() {
+        list.removeAllViews();
+        TextView h = text("Settings", 34, TEXT);
+        h.setPadding(dp(8), 0, 0, dp(32));
+        list.addView(h);
+
+        boolean coarse = granted(Manifest.permission.ACCESS_COARSE_LOCATION), bg = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+        RoleManager rm = getSystemService(RoleManager.class);
+        boolean home = rm.isRoleHeld(RoleManager.ROLE_HOME);
+        boolean exempt = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+        section("System",
+                row(R.drawable.ic_location, "Location", !coarse ? "Off, the temperature can't update" : bg ? "Allowed all the time" : "Only while using, allow all the time", coarse && bg, chevron(), this::location),
+                row(R.drawable.ic_home, "Default home app", home ? "Katana" : "Katana is not the home app", home, chevron(), () -> {
+                    if (!home && rm.isRoleAvailable(RoleManager.ROLE_HOME)) startActivity(rm.createRequestRoleIntent(RoleManager.ROLE_HOME));
+                    else startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+                }),
+                row(R.drawable.ic_battery, "Battery optimization", exempt ? "Unrestricted" : "Optimized, updates may be delayed", exempt, chevron(), () -> {
+                    if (exempt) startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                    else startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+                }));
+
+        SharedPreferences hp = getSharedPreferences("home", 0);
+        int rim = hp.getInt("rim", 0);
+        View swatch = new View(this);
+        GradientDrawable sw = IconRenderer.TINTS[rim] == 0 ? new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] { VIOLET, PINK }) : new GradientDrawable();
+        if (IconRenderer.TINTS[rim] != 0) sw.setColor(IconRenderer.TINTS[rim]);
+        sw.setShape(GradientDrawable.OVAL); sw.setStroke(dp(1), 0x33FFFFFF);
+        swatch.setBackground(sw);
+        swatch.setLayoutParams(new LinearLayout.LayoutParams(dp(22), dp(22)));
+        section("Appearance",
+                row(R.drawable.ic_palette, "Icon border", IconRenderer.STYLES[rim], true, swatch, () -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle("Icon border")
+                        .setSingleChoiceItems(IconRenderer.STYLES, rim, (d, w) -> { hp.edit().putInt("rim", w).apply(); d.dismiss(); render(); }) // launcher applies it on resume
+                        .show()));
+
+        TextView note = text("To use Katana icons in Nova, open Nova Settings > Look & feel > Icon style > Icon theme and pick Katana Theme.", 13, SUB);
+        note.setPadding(dp(8), dp(24), dp(8), 0); note.setAlpha(0.7f);
+        list.addView(note);
+    }
+
+    /** Header plus rows in one group: outer corners round, inner corners tight, small gaps between rows. */
+    private void section(String header, View... rows) {
+        TextView h = text(header, 14, VIOLET);
+        h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        h.setPadding(dp(8), dp(8), 0, dp(10));
+        list.addView(h);
+        float big = dp(24), small = dp(6);
+        for (int i = 0; i < rows.length; i++) {
+            float top = i == 0 ? big : small, bot = i == rows.length - 1 ? big : small;
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(CARD); g.setCornerRadii(new float[] { top, top, top, top, bot, bot, bot, bot });
+            rows[i].setBackground(new RippleDrawable(ColorStateList.valueOf(0x298F86FF), g, null));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = i == rows.length - 1 ? dp(24) : dp(2);
+            list.addView(rows[i], lp);
+        }
+    }
+
+    /** Icon in a tinted circle, title and summary, trailing view. A summary that needs action shows in pink. */
+    private View row(int icon, String title, String summary, boolean ok, View trailing, Runnable tap) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(16), dp(16), dp(20), dp(16));
+        r.setMinimumHeight(dp(72));
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(icon); iv.setColorFilter(VIOLET); iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        iv.setPadding(dp(8), dp(8), dp(8), dp(8));
+        GradientDrawable c = new GradientDrawable(); c.setShape(GradientDrawable.OVAL); c.setColor(0x268F86FF);
+        iv.setBackground(c);
+        r.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(dp(16), 0, dp(12), 0);
+        t.addView(text(title, 17, TEXT));
+        TextView s = text(summary, 14, ok ? SUB : PINK);
+        s.setPadding(0, dp(2), 0, 0);
+        t.addView(s);
+        r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(trailing);
+        r.setOnClickListener(v -> tap.run());
+        return r;
+    }
+
+    private ImageView chevron() {
+        ImageView v = new ImageView(this);
+        v.setImageResource(R.drawable.ic_chevron); v.setColorFilter(0x80A7A5C4);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(24), dp(24)));
+        return v;
+    }
+
+    private TextView text(String s, float sp, int color) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(sp); t.setTextColor(color);
+        return t;
+    }
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private void location() {
+        if (!granted(Manifest.permission.ACCESS_COARSE_LOCATION)) requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
+        // background location is a separate second request that opens the system page
+        else if (!granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 2);
+        else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+    }
+
+    @Override public void onRequestPermissionsResult(int r, String[] p, int[] g) {
+        if (r == 1 && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) onCoarse();
+        // denied without a prompt ("don't ask again" or second denial): only the app details page can grant it now
+        else if (g.length > 0 && !shouldShowRequestPermissionRationale(p[0])) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        render();
+    }
+    private boolean granted(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+    private void onCoarse() {
+        WeatherJob.schedule(this); // job picks up a location later even if there is no fix yet
+        locate();
+        // Ask for background location once on its own, so a "while using" choice is respected; the row can ask again.
+        SharedPreferences sp = getSharedPreferences("w", 0);
+        if (!granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION) && !sp.getBoolean("askedBg", false)) {
+            sp.edit().putBoolean("askedBg", true).apply();
+            requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 2);
+        }
+    }
+    private void locate() {
+        Location best = WeatherJob.lastKnown(this);
+        if (best != null) save(best);
+        else getSystemService(LocationManager.class).getCurrentLocation(LocationManager.NETWORK_PROVIDER, null, getMainExecutor(), l -> { if (l != null) save(l); });
+    }
+    private void save(Location l) {
+        WeatherJob.saveCoords(this, l);
+        WeatherJob.schedule(this);
+    }
+}
