@@ -111,11 +111,15 @@ public class LauncherActivity extends Activity {
         desk.addView(dock, kp);
 
         remove = new TextView(this);
-        remove.setText("Remove"); remove.setTextColor(0xFFFF2D8A); remove.setTextSize(16);
-        remove.setGravity(Gravity.CENTER); remove.setBackgroundResource(R.drawable.bg_card);
+        remove.setText("Remove"); remove.setTextColor(Color.WHITE); remove.setTextSize(16); remove.setTypeface(null, android.graphics.Typeface.BOLD);
+        android.graphics.drawable.GradientDrawable rb = new android.graphics.drawable.GradientDrawable();
+        rb.setColor(0xFFFF2D8A); rb.setCornerRadius(dp(28)); // solid accent, so it stands apart from the glass tiles
+        remove.setGravity(Gravity.CENTER); remove.setBackground(rb); remove.setAlpha(0.85f);
         remove.setVisibility(View.GONE);
         remove.setOnDragListener((v, e) -> {
             Object s = e.getLocalState();
+            if (e.getAction() == DragEvent.ACTION_DRAG_ENTERED) { v.setAlpha(1); v.setScaleX(1.04f); v.setScaleY(1.04f); }
+            else if (e.getAction() == DragEvent.ACTION_DRAG_EXITED || e.getAction() == DragEvent.ACTION_DRAG_ENDED) { v.setAlpha(0.85f); v.setScaleX(1); v.setScaleY(1); }
             if (e.getAction() == DragEvent.ACTION_DROP) {
                 if (s instanceof Integer) home.clear((Integer) s); // a folder goes with its contents; the apps stay in the list
                 else if (s instanceof String[]) home.takeOut(((String[]) s)[0], ((String[]) s)[1]);
