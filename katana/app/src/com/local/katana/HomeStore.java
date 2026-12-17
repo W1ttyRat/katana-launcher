@@ -74,19 +74,27 @@ class HomeStore {
         return null;
     }
 
+    /** True if app is in a cell or in a folder. */
+    boolean has(String app) {
+        for (String s : cells) if (app.equals(s)) return true;
+        for (Folder f : folders.values()) if (f.apps.contains(app)) return true;
+        return false;
+    }
+
     void save() {
-        JSONArray a = new JSONArray();
-        for (String s : cells) a.put(s == null ? JSONObject.NULL : s);
-        write(file, a);
-        JSONArray w = new JSONArray();
-        for (int[] x : widgets) w.put(new JSONArray().put(x[0]).put(x[1]).put(x[2]).put(x[3]));
-        write(widgetFile, w);
+        // folders first: a crash before home.json is written leaves an unused folder, not a cell pointing at a missing one
         JSONArray f = new JSONArray();
         try {
             for (Map.Entry<String, Folder> e : folders.entrySet())
                 f.put(new JSONObject().put("key", e.getKey()).put("name", e.getValue().name).put("apps", new JSONArray(e.getValue().apps)));
         } catch (Exception ignored) {} // put only throws on non-finite numbers
         write(folderFile, f);
+        JSONArray a = new JSONArray();
+        for (String s : cells) a.put(s == null ? JSONObject.NULL : s);
+        write(file, a);
+        JSONArray w = new JSONArray();
+        for (int[] x : widgets) w.put(new JSONArray().put(x[0]).put(x[1]).put(x[2]).put(x[3]));
+        write(widgetFile, w);
     }
 
     private static JSONArray read(AtomicFile f) throws Exception {

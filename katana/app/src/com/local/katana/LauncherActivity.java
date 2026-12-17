@@ -418,6 +418,8 @@ public class LauncherActivity extends Activity {
             case DragEvent.ACTION_DROP:
                 if (s instanceof int[]) return dropWidget((int[]) s, cell);
                 if (home.widgetAt(cell) != null) return false; // under a widget
+                if (s instanceof String[] && ((String[]) s)[0].equals(home.cells[cell])) return false; // back onto its own folder: keep it as is
+                if (s instanceof String && home.has((String) s)) { alreadyOnHome(); return false; } // from the app list
                 String in;
                 if (s instanceof String[]) { String[] p = (String[]) s; home.takeOut(p[0], p[1]); in = p[1]; } // out of a folder
                 else in = s instanceof Integer ? home.cells[(Integer) s] : (String) s;
@@ -472,6 +474,7 @@ public class LauncherActivity extends Activity {
         int r = a / HomeStore.COLS - b / HomeStore.COLS, c = a % HomeStore.COLS - b % HomeStore.COLS;
         return r * r + c * c;
     }
+    private void alreadyOnHome() { Toast.makeText(this, "Already on home", Toast.LENGTH_SHORT).show(); }
     private void noRoom() { Toast.makeText(this, "No room there", Toast.LENGTH_SHORT).show(); }
 
     /** A missing app's cell is kept (it may come back) but shown empty, so it can be reused. */
@@ -670,9 +673,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void addToHome(AppRepo.App a) {
-        boolean there = Arrays.asList(home.cells).contains(a.key);
-        for (HomeStore.Folder f : home.folders.values()) there |= f.apps.contains(a.key);
-        if (there) { Toast.makeText(this, "Already on home", Toast.LENGTH_SHORT).show(); return; }
+        if (home.has(a.key)) { alreadyOnHome(); return; }
         for (int i = 0; i < HomeStore.GRID; i++)
             if (free(i) && home.widgetAt(i) == null) {
                 home.cells[i] = a.key; home.save(); buildGrid();
