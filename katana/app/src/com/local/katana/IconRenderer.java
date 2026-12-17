@@ -38,8 +38,14 @@ class IconRenderer {
         style = s;
         c.getSharedPreferences("home", 0).edit().putInt("rim", s).apply();
         mem.evictAll();
-        pool.execute(() -> { for (File f : dir.listFiles()) if (!f.getName().startsWith(s + "_")) f.delete(); }); // drop other styles' files
+        pool.execute(() -> { // drop other styles' files; dir is gone after "Clear cache"
+            File[] fs = dir.listFiles();
+            if (fs != null) for (File f : fs) if (!f.getName().startsWith(s + "_")) f.delete();
+        });
     }
+    /** Drops in-memory icons so changed apps re-check their disk cache. */
+    void clear() { mem.evictAll(); }
+    void close() { pool.shutdown(); }
 
     /** Sets the rendered icon on v; renders off the main thread on a cache miss. */
     void bind(AppRepo.App a, ImageView v) {

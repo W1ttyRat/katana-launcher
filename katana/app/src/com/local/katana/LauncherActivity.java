@@ -35,12 +35,12 @@ public class LauncherActivity extends Activity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         icons = new IconRenderer(this);
         home = new HomeStore(this);
-        repo = new AppRepo(this, () -> { drawerAdapter.notifyDataSetChanged(); buildGrid(); });
+        repo = new AppRepo(this, () -> { icons.clear(); drawerAdapter.notifyDataSetChanged(); buildGrid(); });
 
         FrameLayout root = new FrameLayout(this);
         grid = new GridLayout(this);
         grid.setColumnCount(HomeStore.COLS); grid.setRowCount(HomeStore.ROWS);
-        int pad = dp(8); grid.setPadding(pad, dp(32), pad, dp(16));
+        int pad = dp(8); grid.setPadding(pad, dp(80), pad, dp(16)); // top space holds the Remove bar, so it never covers a cell
         root.addView(grid, new FrameLayout.LayoutParams(-1, -1));
 
         remove = new TextView(this);
@@ -54,7 +54,7 @@ public class LauncherActivity extends Activity {
             return e.getLocalState() instanceof Integer;
         });
         FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(-1, dp(56), Gravity.TOP);
-        rp.setMargins(dp(24), dp(40), dp(24), 0);
+        rp.setMargins(dp(24), dp(16), dp(24), 0);
         root.addView(remove, rp);
 
         drawer = new GridView(this);
@@ -96,7 +96,7 @@ public class LauncherActivity extends Activity {
     @Override public boolean dispatchTouchEvent(MotionEvent e) { gestures.onTouchEvent(e); return super.dispatchTouchEvent(e); }
     @Override public void onBackPressed() { showDrawer(false); } // home screen never finishes on back
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); showDrawer(false); }
-    @Override protected void onDestroy() { repo.close(); super.onDestroy(); }
+    @Override protected void onDestroy() { repo.close(); icons.close(); super.onDestroy(); }
 
     private void showDrawer(boolean show) {
         if (show) drawer.setSelection(0);
@@ -105,10 +105,8 @@ public class LauncherActivity extends Activity {
 
     private void buildGrid() {
         grid.removeAllViews();
-        boolean pruned = false;
         for (int i = 0; i < home.cells.length; i++) {
             final int cell = i;
-            if (home.cells[i] != null && !repo.byKey.containsKey(home.cells[i])) { home.cells[i] = null; pruned = true; } // uninstalled
             FrameLayout f = new FrameLayout(this);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(i / HomeStore.COLS, 1f), GridLayout.spec(i % HomeStore.COLS, 1f));
             lp.width = 0; lp.height = 0;
@@ -123,7 +121,6 @@ public class LauncherActivity extends Activity {
             f.setOnDragListener((v, e) -> onCellDrag(f, cell, e));
             f.setOnLongClickListener(x -> { pickStyle(); return true; }); // long-press empty space
         }
-        if (pruned) home.save();
     }
 
     private boolean onCellDrag(View f, int cell, DragEvent e) {
@@ -135,7 +132,7 @@ public class LauncherActivity extends Activity {
             case DragEvent.ACTION_DROP:
                 if (s instanceof Integer) { // move, swapping with whatever is in the target cell
                     int from = (Integer) s; String t = home.cells[cell]; home.cells[cell] = home.cells[from]; home.cells[from] = t;
-                } else if (home.cells[cell] == null) home.cells[cell] = (String) s;
+                } else if (home.cells[cell] == null || !repo.byKey.containsKey(home.cells[cell])) home.cells[cell] = (String) s; // a missing app's cell is kept (it may come back) but shown empty, so it can be reused
                 else return false; // cell taken, new shortcut is not placed
                 home.save(); return true;
             case DragEvent.ACTION_DRAG_ENDED:
