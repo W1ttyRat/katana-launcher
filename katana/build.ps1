@@ -6,6 +6,8 @@ Remove-Item $o -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType
 & "$bt\aapt2.exe" link -o "$o\base.apk" -I $jar --manifest "$app\AndroidManifest.xml" --min-sdk-version 31 --target-sdk-version 35 --java "$o\gen" "$o\res.zip"; if($LASTEXITCODE){exit 1}
 $src=Get-ChildItem "$app\src","$o\gen" -Recurse -Filter *.java | % FullName
 & "$jbr\javac.exe" --release 11 -cp $jar -d "$o\cls" $src; if($LASTEXITCODE){exit 1}
+& "$jbr\javac.exe" --release 11 -cp "$o\cls;$jar" -d "$o\test" (Get-ChildItem "$PSScriptRoot\test" -Recurse -Filter *.java | % FullName); if($LASTEXITCODE){exit 1}
+& "$jbr\java.exe" -cp "$o\test;$o\cls;$jar" com.local.katana.SlashCheck; if($LASTEXITCODE){exit 1}
 & "$bt\d8.bat" --lib $jar --output $o ((Get-ChildItem "$o\cls" -Recurse -Filter *.class).FullName); if($LASTEXITCODE){exit 1}
 Push-Location $o; & "$jbr\..\..\jbr\bin\jar.exe" uf base.apk classes.dex 2>$null; Pop-Location
 & "$bt\zipalign.exe" -f 4 "$o\base.apk" "$o\aligned.apk"
