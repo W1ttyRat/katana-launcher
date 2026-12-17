@@ -156,6 +156,8 @@ public class SettingsActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int r, String[] p, int[] g) {
         if (r == 1 && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) onCoarse();
+        // denied without a prompt ("don't ask again" or second denial): only the app details page can grant it now
+        else if (g.length > 0 && !shouldShowRequestPermissionRationale(p[0])) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
         render();
     }
     private boolean granted(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
