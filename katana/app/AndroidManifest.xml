@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
     <queries>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     </queries>
@@ -23,7 +24,7 @@
         </activity>
         <activity android:name=".LauncherActivity" android:exported="true" android:label="Katana" android:launchMode="singleTask"
             android:stateNotNeeded="true" android:excludeFromRecents="true" android:clearTaskOnLaunch="true" android:resumeWhilePausing="true"
-            android:screenOrientation="nosensor" android:theme="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
+            android:screenOrientation="nosensor" android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.HOME"/>
