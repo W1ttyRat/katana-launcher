@@ -1,9 +1,12 @@
-// Loads launchable activities via LauncherApps sorted by label, reports package changes, and launches apps in a fresh task.
+// Loads launchable activities via LauncherApps sorted by label, reports package changes, launches apps, their shortcuts and app info.
 package com.local.katana;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import android.content.pm.ShortcutInfo;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
@@ -11,6 +14,8 @@ import android.os.UserHandle;
 import android.view.View;
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,10 +50,32 @@ class AppRepo {
         Collator col = Collator.getInstance();
         apps.sort((x, y) -> col.compare(x.label, y.label));
     }
-    void launch(App a, View from) {
-        int[] xy = new int[2]; from.getLocationOnScreen(xy);
-        la.startMainActivity(ComponentName.unflattenFromString(a.key), a.info.getUser(),
-                new android.graphics.Rect(xy[0], xy[1], xy[0] + from.getWidth(), xy[1] + from.getHeight()), null);
+    void launch(App a, View from) { la.startMainActivity(a.info.getComponentName(), a.info.getUser(), bounds(from), null); }
+    void appInfo(App a, View from) { la.startAppDetailsActivity(a.info.getComponentName(), a.info.getUser(), bounds(from), null); }
+
+    /** Enabled manifest and dynamic shortcuts, manifest ones first; empty unless Katana is the default home app. */
+    List<ShortcutInfo> shortcuts(App a) {
+        if (!la.hasShortcutHostPermission()) return Collections.emptyList();
+        ComponentName cn = a.info.getComponentName();
+        LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery().setPackage(cn.getPackageName()).setActivity(cn)
+                .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST | LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC);
+        try {
+            List<ShortcutInfo> l = new ArrayList<>(la.getShortcuts(q, a.info.getUser()));
+            l.removeIf(s -> !s.isEnabled());
+            l.sort(Comparator.<ShortcutInfo, Boolean>comparing(s -> !s.isDeclaredInManifest()).thenComparingInt(ShortcutInfo::getRank));
+            return l;
+        } catch (RuntimeException e) { return Collections.emptyList(); } // user locked or host permission lost meanwhile
+    }
+    Drawable shortcutIcon(ShortcutInfo s, int dpi) {
+        try { return la.getShortcutIconDrawable(s, dpi); } catch (RuntimeException e) { return null; }
+    }
+    void startShortcut(ShortcutInfo s, View from) {
+        try { la.startShortcut(s, bounds(from), null); }
+        catch (RuntimeException e) { android.widget.Toast.makeText(from.getContext(), "Shortcut unavailable", android.widget.Toast.LENGTH_SHORT).show(); }
+    }
+    private static Rect bounds(View v) {
+        int[] xy = new int[2]; v.getLocationOnScreen(xy);
+        return new Rect(xy[0], xy[1], xy[0] + v.getWidth(), xy[1] + v.getHeight());
     }
     void close() { la.unregisterCallback(cb); }
 }

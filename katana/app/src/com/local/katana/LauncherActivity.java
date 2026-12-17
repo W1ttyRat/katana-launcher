@@ -1,4 +1,4 @@
-// Home screen: 5x6 grid of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, swipe-up app list; long-press drags icons, long-press empty space adds widgets.
+// Home screen: 5x6 grid of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, swipe-up app list with search and letter rail; long-press on an app opens its menu (moving drags it), long-press empty space adds widgets.
 package com.local.katana;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -8,34 +8,50 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.ShortcutInfo;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Point;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.SizeF;
 import android.view.DragEvent;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
+import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 public class LauncherActivity extends Activity {
     private static final int HOST_ID = 1024, REQ_BIND = 1, REQ_CONFIG = 2;
+    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003; // app menu items; shortcuts use 0..n
+    private static final String RAIL = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private AppRepo repo;
     private IconRenderer icons;
     private HomeStore home;
@@ -43,8 +59,16 @@ public class LauncherActivity extends Activity {
     private AppWidgetManager widgets;
     private GridLayout grid;
     private LinearLayout dock;
-    private GridView drawer;
-    private TextView remove;
+    private FrameLayout desk, drawer;
+    private GridView list;
+    private EditText search;
+    private TextView remove, bubble;
+    private final List<AppRepo.App> shown = new ArrayList<>(); // app list filtered by the search text
+    private boolean drawerOpen, railTouch;
+    private PopupMenu menu; // open app menu, its icon, and the drag that moving the finger starts
+    private View menuOwner;
+    private Runnable menuDrag;
+    private float downX, downY;
     private BaseAdapter drawerAdapter;
     private GestureDetector gestures;
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
@@ -65,10 +89,10 @@ public class LauncherActivity extends Activity {
             for (int[] w : home.widgets) used |= w[0] == id;
             if (!used) host.deleteAppWidgetId(id);
         }
-        repo = new AppRepo(this, () -> { icons.clear(); drawerAdapter.notifyDataSetChanged(); buildGrid(); });
+        repo = new AppRepo(this, () -> { icons.clear(); filter(); buildGrid(); });
 
         FrameLayout root = new FrameLayout(this);
-        FrameLayout desk = new FrameLayout(this); // home content, kept between the system bars
+        desk = new FrameLayout(this); // home content, kept between the system bars
         root.addView(desk, new FrameLayout.LayoutParams(-1, -1));
         grid = new GridLayout(this);
         grid.setColumnCount(HomeStore.COLS); grid.setRowCount(HomeStore.ROWS);
@@ -97,32 +121,89 @@ public class LauncherActivity extends Activity {
         rp.setMargins(dp(24), dp(16), dp(24), 0);
         desk.addView(remove, rp);
 
-        drawer = new GridView(this);
-        drawer.setNumColumns(HomeStore.COLS);
-        drawer.setVerticalSpacing(dp(12));
-        drawer.setPadding(pad, dp(48), pad, dp(24)); drawer.setClipToPadding(false);
-        drawer.setBackgroundColor(0xE60D0E14);
-        drawer.setVisibility(View.GONE);
         drawerAdapter = new BaseAdapter() {
-            @Override public int getCount() { return repo.apps.size(); }
-            @Override public Object getItem(int i) { return repo.apps.get(i); }
+            @Override public int getCount() { return shown.size(); }
+            @Override public Object getItem(int i) { return shown.get(i); }
             @Override public long getItemId(int i) { return i; }
             @Override public View getView(int i, View v, ViewGroup p) {
-                AppRepo.App a = repo.apps.get(i);
+                AppRepo.App a = shown.get(i);
                 if (v == null) v = item();
                 bind(v, a);
                 v.setOnClickListener(x -> { repo.launch(a, x); showDrawer(false); });
-                v.setOnLongClickListener(x -> { drag(x, a.key); showDrawer(false); return true; });
+                v.setOnLongClickListener(x -> { appMenu(x, a, null, () -> { drag(x, a.key); showDrawer(false); }); return true; });
                 return v;
             }
         };
-        drawer.setAdapter(drawerAdapter);
+        list = new GridView(this);
+        list.setNumColumns(HomeStore.COLS);
+        list.setVerticalSpacing(dp(12));
+        list.setPadding(pad, dp(24), 0, dp(12)); list.setClipToPadding(false);
+        list.setAdapter(drawerAdapter);
+
+        LinearLayout rail = new LinearLayout(this); // A-Z jump rail
+        rail.setOrientation(LinearLayout.VERTICAL);
+        for (char c : RAIL.toCharArray()) {
+            TextView t = new TextView(this);
+            t.setText(String.valueOf(c)); t.setTextSize(10); t.setTextColor(0xCCFFFFFF); t.setGravity(Gravity.CENTER);
+            rail.addView(t, new LinearLayout.LayoutParams(-1, 0, 1f));
+        }
+        rail.setOnTouchListener((v, e) -> {
+            int k = Math.max(0, Math.min(RAIL.length() - 1, (int) (e.getY() * RAIL.length() / v.getHeight())));
+            railTouch = e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL;
+            bubble.setText(String.valueOf(RAIL.charAt(k)));
+            bubble.setVisibility(railTouch ? View.VISIBLE : View.GONE);
+            if (railTouch) list.setSelection(firstAt(k));
+            return true;
+        });
+        LinearLayout body = new LinearLayout(this);
+        body.addView(list, new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(28), -1);
+        rl.setMargins(0, dp(24), 0, dp(12));
+        body.addView(rail, rl);
+
+        search = new EditText(this);
+        search.setHint("Search"); search.setSingleLine(); search.setTextColor(Color.WHITE); search.setHintTextColor(0x99FFFFFF);
+        search.setBackgroundResource(R.drawable.bg_card); search.setPadding(dp(20), 0, dp(20), 0);
+        search.setImeOptions(EditorInfo.IME_ACTION_GO);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void afterTextChanged(Editable e) { filter(); list.setSelection(0); }
+        });
+        search.setOnEditorActionListener((v, id, e) -> { // enter launches the first match
+            if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true; // hardware enter sends down and up
+            if (!shown.isEmpty()) { repo.launch(shown.get(0), v); showDrawer(false); }
+            return true;
+        });
+
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(52));
+        sl.setMargins(dp(16), dp(4), dp(16), dp(12));
+        column.addView(search, sl);
+
+        bubble = new TextView(this); // current rail letter while dragging
+        bubble.setTextSize(40); bubble.setTextColor(0xFFFF2D8A); bubble.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable bb = new android.graphics.drawable.GradientDrawable(); // opaque, so the letter reads over icons
+        bb.setColor(0xF20D0E14); bb.setCornerRadius(dp(28)); bb.setStroke(dp(1), 0x8CFFFFFF);
+        bubble.setBackground(bb); bubble.setVisibility(View.GONE);
+
+        drawer = new FrameLayout(this);
+        drawer.setBackgroundColor(0xB30D0E14); // dims the wallpaper, which the window blur softens behind it
+        drawer.setVisibility(View.GONE);
+        drawer.addView(column, new FrameLayout.LayoutParams(-1, -1));
+        drawer.addView(bubble, new FrameLayout.LayoutParams(dp(88), dp(88), Gravity.CENTER));
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
+        filter();
+        WindowManager.LayoutParams wl = getWindow().getAttributes();
+        // blur on from the start at 1px (invisible): turning it on when the list first opens left the wallpaper sharp on this device
+        wl.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND; wl.setBlurBehindRadius(1); getWindow().setAttributes(wl);
         root.setOnApplyWindowInsetsListener((v, in) -> {
             // without this the status bar swallows drops on Remove and the navigation bar covers the dock
-            Insets bars = in.getInsets(WindowInsets.Type.systemBars());
+            Insets bars = in.getInsets(WindowInsets.Type.systemBars()), ime = in.getInsets(WindowInsets.Type.ime());
             desk.setPadding(0, bars.top, 0, bars.bottom);
-            drawer.setPadding(pad, dp(48) + bars.top, pad, dp(24) + bars.bottom);
+            drawer.setPadding(0, bars.top, 0, Math.max(bars.bottom, ime.bottom)); // search bar rides on top of the keyboard
             return in;
         });
         setContentView(root);
@@ -130,10 +211,9 @@ public class LauncherActivity extends Activity {
 
         gestures = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
-                if (Math.abs(vy) < Math.abs(vx) || Math.abs(vy) < 1500) return false;
-                boolean open = drawer.getVisibility() == View.VISIBLE;
-                if (!open && vy < 0) showDrawer(true);
-                else if (open && vy > 0 && !drawer.canScrollVertically(-1)) showDrawer(false);
+                if (railTouch || menu != null || Math.abs(vy) < Math.abs(vx) || Math.abs(vy) < 1500) return false;
+                if (!drawerOpen && vy < 0) showDrawer(true);
+                else if (drawerOpen && vy > 0 && !list.canScrollVertically(-1)) showDrawer(false);
                 else return false;
                 return true;
             }
@@ -148,8 +228,44 @@ public class LauncherActivity extends Activity {
     @Override protected void onDestroy() { repo.close(); icons.close(); super.onDestroy(); }
 
     private void showDrawer(boolean show) {
-        if (show) drawer.setSelection(0);
-        drawer.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show == drawerOpen) return;
+        drawerOpen = show;
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.setBlurBehindRadius(show ? dp(24) : 1); getWindow().setAttributes(lp); // no-op where the device has cross-window blur off
+        desk.animate().alpha(show ? 0 : 1).setDuration(200);
+        if (show) {
+            search.setText(""); list.setSelection(0);
+            drawer.setVisibility(View.VISIBLE); drawer.setAlpha(0); drawer.setTranslationY(dp(48));
+            drawer.animate().alpha(1).translationY(0).setDuration(200);
+        } else {
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(search.getWindowToken(), 0);
+            search.clearFocus();
+            drawer.animate().alpha(0).translationY(dp(48)).setDuration(200).withEndAction(() -> drawer.setVisibility(View.GONE));
+        }
+    }
+
+    private void filter() {
+        String q = fold(search.getText().toString().trim());
+        shown.clear();
+        for (AppRepo.App a : repo.apps) if (fold(a.label).contains(q)) shown.add(a);
+        drawerAdapter.notifyDataSetChanged();
+    }
+
+    /** Lowercase without accents, so "ecran" finds "Écran" and É files under E on the rail. */
+    private static String fold(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
+    }
+
+    /** First shown app under rail letter k, else the first under a later letter. Exact match first: some locales sort Z before T. */
+    private int firstAt(int k) {
+        int later = -1;
+        for (int i = 0; i < shown.size(); i++) {
+            String l = fold(shown.get(i).label);
+            int r = Math.max(0, RAIL.indexOf(l.isEmpty() ? '#' : Character.toUpperCase(l.charAt(0))));
+            if (r == k) return i;
+            if (r > k && later < 0) later = i;
+        }
+        return later >= 0 ? later : Math.max(0, shown.size() - 1);
     }
 
     private void buildGrid() {
@@ -185,7 +301,7 @@ public class LauncherActivity extends Activity {
             View v = item(); bind(v, a);
             if (inDock) ((LinearLayout) v).getChildAt(1).setVisibility(View.GONE);
             v.setOnClickListener(x -> repo.launch(a, x));
-            v.setOnLongClickListener(x -> { drag(x, cell); x.setVisibility(View.INVISIBLE); return true; });
+            v.setOnLongClickListener(x -> { appMenu(x, a, cell, () -> { drag(x, cell); x.setVisibility(View.INVISIBLE); }); return true; });
             f.addView(v, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         }
         f.setOnDragListener((v, e) -> onCellDrag(f, cell, e));
@@ -407,6 +523,46 @@ public class LauncherActivity extends Activity {
                 }).show();
     }
 
+    // ---- app menu ----
+
+    /** Shortcuts, then add/remove, app info and uninstall. cell is null in the app list. Moving the finger closes the menu and runs dragIt. */
+    private void appMenu(View v, AppRepo.App a, Integer cell, Runnable dragIt) {
+        v.getParent().requestDisallowInterceptTouchEvent(true); // keep the finger's moves coming to the icon, not to a scrolling list
+        PopupMenu m = new PopupMenu(this, v);
+        Menu mm = m.getMenu();
+        List<ShortcutInfo> sc = repo.shortcuts(a);
+        int dpi = getResources().getDisplayMetrics().densityDpi;
+        for (int i = 0; i < sc.size(); i++) mm.add(0, i, i, sc.get(i).getShortLabel()).setIcon(repo.shortcutIcon(sc.get(i), dpi));
+        if (cell == null) mm.add(1, ADD, 100, "Add to home"); else mm.add(1, REMOVE, 100, "Remove"); // order: after the shortcuts
+        mm.add(1, INFO, 101, "App info");
+        if ((a.info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0) mm.add(1, UNINSTALL, 102, "Uninstall");
+        m.setForceShowIcon(true);
+        m.setOnMenuItemClickListener(it -> {
+            int id = it.getItemId();
+            if (id < sc.size()) repo.startShortcut(sc.get(id), v);
+            else if (id == ADD) addToHome(a);
+            else if (id == REMOVE) { home.cells[cell] = null; home.save(); buildGrid(); }
+            else if (id == INFO) repo.appInfo(a, v);
+            else startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.info.getComponentName().getPackageName(), null)));
+            if (id != ADD) showDrawer(false);
+            return true;
+        });
+        m.setOnDismissListener(x -> menu = null);
+        menu = m; menuOwner = v; menuDrag = dragIt;
+        m.show();
+    }
+
+    private void addToHome(AppRepo.App a) {
+        if (Arrays.asList(home.cells).contains(a.key)) { Toast.makeText(this, "Already on home", Toast.LENGTH_SHORT).show(); return; }
+        for (int i = 0; i < HomeStore.GRID; i++)
+            if (free(i) && home.widgetAt(i) == null) {
+                home.cells[i] = a.key; home.save(); buildGrid();
+                Toast.makeText(this, "Added to home", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        noRoom();
+    }
+
     private void drag(View v, Object state) {
         v.startDragAndDrop(ClipData.newPlainText("app", String.valueOf(state)), new View.DragShadowBuilder(v), state, 0);
     }
@@ -414,6 +570,14 @@ public class LauncherActivity extends Activity {
     private View item() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER_HORIZONTAL);
+        l.setOnTouchListener((x, e) -> { // after a long press, moving past the touch slop swaps the app menu for a drag
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); }
+            else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && menu != null && menuOwner == x
+                    && Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > ViewConfiguration.get(this).getScaledTouchSlop()) {
+                Runnable d = menuDrag; menu.dismiss(); d.run();
+            }
+            return false;
+        });
         l.addView(new ImageView(this), new LinearLayout.LayoutParams(dp(56), dp(56)));
         TextView t = new TextView(this);
         t.setTextColor(Color.WHITE); t.setTextSize(12); t.setShadowLayer(4, 0, 1, 0xFF0D0E14);
