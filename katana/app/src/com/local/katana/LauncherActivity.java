@@ -46,6 +46,7 @@ public class LauncherActivity extends Activity {
     private GestureDetector gestures;
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
     private boolean rebuildPosted;
+    private int dragOffset; // cell grabbed within the dragged widget, as row * COLS + col
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -81,10 +82,10 @@ public class LauncherActivity extends Activity {
         remove.setGravity(Gravity.CENTER); remove.setBackgroundResource(R.drawable.bg_card);
         remove.setVisibility(View.GONE);
         remove.setOnDragListener((v, e) -> {
-            if (e.getAction() == DragEvent.ACTION_DROP && e.getLocalState() instanceof Integer) {
-                home.cells[(Integer) e.getLocalState()] = null; home.save();
-            }
-            return e.getLocalState() instanceof Integer;
+            Object s = e.getLocalState();
+            if (e.getAction() == DragEvent.ACTION_DROP && s instanceof Integer) { home.cells[(Integer) s] = null; home.save(); }
+            if (e.getAction() == DragEvent.ACTION_DROP && s instanceof int[]) { home.widgets.remove(s); host.deleteAppWidgetId(((int[]) s)[0]); home.save(); }
+            return !(s instanceof String);
         });
         FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(-1, dp(56), Gravity.TOP);
         rp.setMargins(dp(24), dp(16), dp(24), 0);
@@ -146,7 +147,9 @@ public class LauncherActivity extends Activity {
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(i / HomeStore.COLS, 1f), GridLayout.spec(i % HomeStore.COLS, 1f));
             lp.width = 0; lp.height = 0;
             grid.addView(f, lp);
+            final int cell = i;
             if (home.widgetAt(i) == null) fillCell(f, i, false);
+            else f.setOnDragListener((v, e) -> onCellDrag(f, cell, e)); // target for moving that widget by a few cells
         }
         for (int i = HomeStore.GRID; i < home.cells.length; i++) {
             FrameLayout f = new FrameLayout(this);
@@ -179,10 +182,12 @@ public class LauncherActivity extends Activity {
     private boolean onCellDrag(View f, int cell, DragEvent e) {
         Object s = e.getLocalState();
         switch (e.getAction()) {
-            case DragEvent.ACTION_DRAG_STARTED: if (s instanceof Integer) remove.setVisibility(View.VISIBLE); return true;
+            case DragEvent.ACTION_DRAG_STARTED: if (!(s instanceof String)) remove.setVisibility(View.VISIBLE); return true;
             case DragEvent.ACTION_DRAG_ENTERED: f.setBackgroundResource(R.drawable.bg_card); return true;
             case DragEvent.ACTION_DRAG_EXITED: f.setBackground(null); return true;
             case DragEvent.ACTION_DROP:
+                if (s instanceof int[]) return dropWidget((int[]) s, cell);
+                if (home.widgetAt(cell) != null) return false; // under a widget
                 if (s instanceof Integer) { // move, swapping with whatever is in the target cell
                     int from = (Integer) s; String t = home.cells[cell]; home.cells[cell] = home.cells[from]; home.cells[from] = t;
                 } else if (free(cell)) home.cells[cell] = (String) s;
@@ -197,6 +202,15 @@ public class LauncherActivity extends Activity {
                 return true;
         }
         return true;
+    }
+
+    /** Moves a dragged widget so the cell it was grabbed by lands on the drop cell; dropping it in place opens its menu. */
+    private boolean dropWidget(int[] w, int cell) {
+        int row = cell / HomeStore.COLS - dragOffset / HomeStore.COLS, col = cell % HomeStore.COLS - dragOffset % HomeStore.COLS;
+        int to = row * HomeStore.COLS + col;
+        if (cell >= HomeStore.GRID || row < 0 || col < 0 || !fits(to, w[2], w[3], w)) return false;
+        if (to == w[1]) { grid.post(() -> widgetMenu(w, widgets.getAppWidgetInfo(w[0]))); return false; }
+        w[1] = to; home.save(); return true;
     }
 
     /** A missing app's cell is kept (it may come back) but shown empty, so it can be reused. */
@@ -295,7 +309,12 @@ public class LauncherActivity extends Activity {
         // intercepts a long press anywhere on the widget, even over its clickable children
         FrameLayout wrap = new FrameLayout(this) {
             boolean longPressed; float x, y;
-            final Runnable press = () -> { longPressed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); widgetMenu(w, info); };
+            final Runnable press = () -> { // long press picks the widget up; dropping it in place opens its menu
+                longPressed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                dragOffset = Math.min(w[3] - 1, (int) (y * w[3] / getHeight())) * HomeStore.COLS + Math.min(w[2] - 1, (int) (x * w[2] / getWidth()));
+                startDragAndDrop(ClipData.newPlainText("widget", String.valueOf(w[0])), new View.DragShadowBuilder(this), w, 0);
+                setVisibility(View.INVISIBLE);
+            };
             @Override public boolean onInterceptTouchEvent(MotionEvent e) { track(e); return longPressed; } // after a long press the widget gets CANCEL, not a click
             @Override public boolean onTouchEvent(MotionEvent e) { track(e); return true; } // keeps the stream when no widget child takes the touch
             void track(MotionEvent e) {
