@@ -121,6 +121,7 @@ public class LauncherActivity extends Activity {
                 f.addView(v, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
             }
             f.setOnDragListener((v, e) -> onCellDrag(f, cell, e));
+            f.setOnLongClickListener(x -> { pickStyle(); return true; }); // long-press empty space
         }
         if (pruned) home.save();
     }
@@ -143,6 +144,14 @@ public class LauncherActivity extends Activity {
                 return true;
         }
         return true;
+    }
+
+    private void pickStyle() {
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Icon border")
+                .setSingleChoiceItems(IconRenderer.STYLES, icons.style, (d, w) -> {
+                    icons.setStyle(w); buildGrid(); drawerAdapter.notifyDataSetChanged(); d.dismiss();
+                }).show();
     }
 
     private void drag(View v, Object state) {
