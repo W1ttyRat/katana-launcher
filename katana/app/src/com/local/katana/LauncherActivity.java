@@ -45,6 +45,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 public class LauncherActivity extends Activity {
@@ -244,20 +245,27 @@ public class LauncherActivity extends Activity {
     }
 
     private void filter() {
-        String q = search.getText().toString().trim().toLowerCase();
+        String q = fold(search.getText().toString().trim());
         shown.clear();
-        for (AppRepo.App a : repo.apps) if (a.label.toLowerCase().contains(q)) shown.add(a);
+        for (AppRepo.App a : repo.apps) if (fold(a.label).contains(q)) shown.add(a);
         drawerAdapter.notifyDataSetChanged();
     }
 
-    /** First shown app filed under rail letter k or later; labels starting with an accented letter file under its base letter. */
+    /** Lowercase without accents, so "ecran" finds "Écran" and É files under E on the rail. */
+    private static String fold(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
+    }
+
+    /** First shown app under rail letter k, else the first under a later letter. Exact match first: some locales sort Z before T. */
     private int firstAt(int k) {
+        int later = -1;
         for (int i = 0; i < shown.size(); i++) {
-            String l = shown.get(i).label;
-            char c = l.isEmpty() ? '#' : Character.toUpperCase(Normalizer.normalize(l.substring(0, 1), Normalizer.Form.NFD).charAt(0));
-            if (Math.max(0, RAIL.indexOf(c)) >= k) return i;
+            String l = fold(shown.get(i).label);
+            int r = Math.max(0, RAIL.indexOf(l.isEmpty() ? '#' : Character.toUpperCase(l.charAt(0))));
+            if (r == k) return i;
+            if (r > k && later < 0) later = i;
         }
-        return Math.max(0, shown.size() - 1);
+        return later >= 0 ? later : Math.max(0, shown.size() - 1);
     }
 
     private void buildGrid() {
@@ -545,6 +553,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void addToHome(AppRepo.App a) {
+        if (Arrays.asList(home.cells).contains(a.key)) { Toast.makeText(this, "Already on home", Toast.LENGTH_SHORT).show(); return; }
         for (int i = 0; i < HomeStore.GRID; i++)
             if (free(i) && home.widgetAt(i) == null) {
                 home.cells[i] = a.key; home.save(); buildGrid();
