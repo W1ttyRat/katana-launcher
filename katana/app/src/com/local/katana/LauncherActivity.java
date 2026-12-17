@@ -9,6 +9,7 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.SizeF;
@@ -20,6 +21,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
@@ -64,18 +66,20 @@ public class LauncherActivity extends Activity {
         repo = new AppRepo(this, () -> { icons.clear(); drawerAdapter.notifyDataSetChanged(); buildGrid(); });
 
         FrameLayout root = new FrameLayout(this);
+        FrameLayout desk = new FrameLayout(this); // home content, kept between the system bars
+        root.addView(desk, new FrameLayout.LayoutParams(-1, -1));
         grid = new GridLayout(this);
         grid.setColumnCount(HomeStore.COLS); grid.setRowCount(HomeStore.ROWS);
         int pad = dp(8); grid.setPadding(pad, dp(80), pad, 0); // top space holds the Remove bar, so it never covers a cell
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(-1, -1);
-        gp.bottomMargin = dp(124); // room for the dock
-        root.addView(grid, gp);
+        gp.bottomMargin = dp(108); // room for the dock
+        desk.addView(grid, gp);
 
         dock = new LinearLayout(this);
         dock.setBackgroundResource(R.drawable.bg_card);
         FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(-1, dp(88), Gravity.BOTTOM);
-        kp.setMargins(dp(16), 0, dp(16), dp(28));
-        root.addView(dock, kp);
+        kp.setMargins(dp(16), 0, dp(16), dp(12));
+        desk.addView(dock, kp);
 
         remove = new TextView(this);
         remove.setText("Remove"); remove.setTextColor(0xFFFF2D8A); remove.setTextSize(16);
@@ -89,7 +93,7 @@ public class LauncherActivity extends Activity {
         });
         FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(-1, dp(56), Gravity.TOP);
         rp.setMargins(dp(24), dp(16), dp(24), 0);
-        root.addView(remove, rp);
+        desk.addView(remove, rp);
 
         drawer = new GridView(this);
         drawer.setNumColumns(HomeStore.COLS);
@@ -112,6 +116,13 @@ public class LauncherActivity extends Activity {
         };
         drawer.setAdapter(drawerAdapter);
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            // without this the status bar swallows drops on Remove and the navigation bar covers the dock
+            Insets bars = in.getInsets(WindowInsets.Type.systemBars());
+            desk.setPadding(0, bars.top, 0, bars.bottom);
+            drawer.setPadding(pad, dp(48) + bars.top, pad, dp(24) + bars.bottom);
+            return in;
+        });
         setContentView(root);
         buildGrid();
 
@@ -312,7 +323,7 @@ public class LauncherActivity extends Activity {
             final Runnable press = () -> { // long press picks the widget up; dropping it in place opens its menu
                 longPressed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 dragOffset = Math.min(w[3] - 1, (int) (y * w[3] / getHeight())) * HomeStore.COLS + Math.min(w[2] - 1, (int) (x * w[2] / getWidth()));
-                startDragAndDrop(ClipData.newPlainText("widget", String.valueOf(w[0])), new View.DragShadowBuilder(this), w, 0);
+                drag(this, w);
                 setVisibility(View.INVISIBLE);
             };
             @Override public boolean onInterceptTouchEvent(MotionEvent e) { track(e); return longPressed; } // after a long press the widget gets CANCEL, not a click

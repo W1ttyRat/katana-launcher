@@ -31,11 +31,11 @@
             </intent-filter>
         </activity>
         <service android:name=".WeatherJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
-        <receiver android:name=".ClockWidget" android:exported="true">
+        <receiver android:name=".ClockWidget" android:label="Neon clock" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/clock_info"/>
         </receiver>
-        <receiver android:name=".AnalogWidget" android:exported="true">
+        <receiver android:name=".AnalogWidget" android:label="Neon analog clock" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/analog_info"/>
         </receiver>
