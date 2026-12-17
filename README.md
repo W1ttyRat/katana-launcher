@@ -9,4 +9,4 @@ Single APK (`com.local.katana`) containing: animated widgets, a Nova-compatible 
 - Work items: [GitHub issues](https://github.com/W1ttyRat/katana-launcher/issues)
 - Original theme setup notes: [katana/THEME_GUIDE.md](katana/THEME_GUIDE.md)
 
-Status: widgets (neon clock with temperature, neon analog clock) and icon pack done; launcher not started.
+Status: widgets (neon clock with temperature, neon analog clock) and icon pack done; launcher home screen, app list and home grid working (#2-#5).
