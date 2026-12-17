@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 class IconRenderer {
     private static final int SIZE = 192; // matches iconback.png / iconupon.png
     static final String[] STYLES = {"Neon (original)", "Black and white", "Violet", "Pink", "Red", "Lavender"};
-    private static final int[] TINTS = {0, 0xFFFFFFFF, 0xFF8F86FF, 0xFFFF2D8A, 0xFFE8174F, 0xFFA7A5C4};
+    static final int[] TINTS = {0, 0xFFFFFFFF, 0xFF8F86FF, 0xFFFF2D8A, 0xFFE8174F, 0xFFA7A5C4};
     volatile int style;
     private final Context c;
     private final File dir;

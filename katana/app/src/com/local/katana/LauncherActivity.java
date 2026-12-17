@@ -256,7 +256,11 @@ public class LauncherActivity extends Activity {
     @Override public boolean dispatchTouchEvent(MotionEvent e) { gestures.onTouchEvent(e); return super.dispatchTouchEvent(e); }
     @Override public void onBackPressed() { closeFolder(); showDrawer(false); } // home screen never finishes on back
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeFolder(); showDrawer(false); }
-    @Override protected void onStart() { super.onStart(); host.startListening(); }
+    @Override protected void onStart() {
+        super.onStart(); host.startListening();
+        int rim = getSharedPreferences("home", 0).getInt("rim", 0); // may have changed in SettingsActivity
+        if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
+    }
     @Override protected void onStop() { host.stopListening(); super.onStop(); }
     @Override protected void onDestroy() { repo.close(); icons.close(); super.onDestroy(); }
 
@@ -500,16 +504,8 @@ public class LauncherActivity extends Activity {
 
     private void homeMenu(int cell) {
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setItems(new String[] { "Add widget", "Icon border" }, (d, w) -> { if (w == 0) pickWidget(cell); else pickStyle(); })
+                .setItems(new String[] { "Add widget", "Settings" }, (d, w) -> { if (w == 0) pickWidget(cell); else startActivity(new Intent(this, SettingsActivity.class)); })
                 .show();
-    }
-
-    private void pickStyle() {
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Icon border")
-                .setSingleChoiceItems(IconRenderer.STYLES, icons.style, (d, w) -> {
-                    icons.setStyle(w); buildGrid(); drawerAdapter.notifyDataSetChanged(); d.dismiss();
-                }).show();
     }
 
     // ---- widgets ----
