@@ -83,12 +83,13 @@ public class LauncherActivity extends Activity {
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
     private boolean rebuildPosted;
     private int dragOffset; // cell grabbed within the dragged widget, as row * COLS + col
-    // keeps HUD widgets live: battery broadcasts come often (voltage, temperature), so only level or plug changes redraw
+    // keeps HUD widgets live: battery broadcasts come often (voltage, temperature), so only level, plug or status changes redraw
     private final BroadcastReceiver hudLive = new BroadcastReceiver() {
         int last = -1;
         @Override public void onReceive(Context c, Intent i) {
             if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(i.getAction())) { HudWidget.update(c, HudWidget.NEXT); return; }
-            int now = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 8 + i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+            // plugged flags fit in 4 bits (dock is 8), status values below 8
+            int now = (i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 16 + i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) * 8 + i.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
             if (now != last) { last = now; HudWidget.update(c, HudWidget.BATTERY); }
         }
     };
