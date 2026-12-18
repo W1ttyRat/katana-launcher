@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/icon.png" width="112" alt="Katana app icon: a sword planted in a hill in front of a violet moon">
+</p>
+
 # Katana launcher
 
 Custom Android home screen with a dark violet and pink cyber HUD look. One small APK (`com.local.katana`), plain Java, no libraries: the launcher, six widgets and glass-styled icons for every app.
@@ -7,14 +11,14 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 <p align="center">
   <img src="docs/images/home.jpg" width="32%" alt="Home screen with clock, battery and weather widgets, glass app icons, a folder and the dock">
   <img src="docs/images/widgets.jpg" width="32%" alt="All six Katana widgets placed on the home grid">
-  <img src="docs/images/app-list.jpg" width="32%" alt="App list filtered by a search, with the A-Z letter rail on the right">
+  <img src="docs/images/app-list.jpg" width="32%" alt="App list filtered by a search, with the A-Z letter rail on the right and the settings gear next to search">
 </p>
 
 ## Features
 
 - **Home screen:** adjustable grid (3 to 8 columns and rows), 4-slot dock, folders, drag and drop, and app menus with shortcuts.
-- **App list:** swipe up for all apps, with search at the bottom and an A-Z rail on the side.
-- **Widgets:** Katana's own, plus widgets from any other app. Move and resize them on the grid.
+- **App list:** swipe up for all apps, with search and a settings button at the bottom and an A-Z rail on the side.
+- **Widgets:** Katana's own, plus widgets from any other app, picked from a searchable list with app icons. Move and resize them on the grid.
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
 - **Blade slash:** a fast violet and pink cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed is adjustable.
 - **Scanlines:** optional faint lines over the home screen, off by default.
@@ -31,6 +35,12 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 | HUD next alarm | 2x1 | Next alarm or calendar event, whichever is sooner (events need calendar access) |
 
 All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Settings > Appearance > Temperature unit picks °, °C or °F. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access.
+
+<p align="center">
+  <img src="docs/images/widget-picker.jpg" width="32%" alt="Widget picker with a search field and the app icon next to each widget">
+</p>
+
+To add one, long-press an empty spot on the home screen and tap "Add widget". Search matches widget and app names.
 
 ## Icon styles
 
