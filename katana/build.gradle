@@ -1,0 +1,39 @@
+// Builds the Katana APK with the Android Gradle plugin; sources stay in the app/ and test/ layout.
+plugins { id "com.android.application" version "9.1.1" }
+
+android {
+    namespace = "com.local.katana"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "com.local.katana"
+        minSdk = 31
+        targetSdk = 35
+    }
+    // Same key as the old build script, so `adb install -r` updates the installed app; fresh clones use the SDK debug key.
+    if (file("debug.keystore").exists()) signingConfigs {
+        debug {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "k"
+            keyPassword = "android"
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    sourceSets {
+        main {
+            manifest.srcFile "app/AndroidManifest.xml"
+            java.srcDirs = ["app/src"]
+            res.srcDirs = ["app/res"]
+            assets.srcDirs = ["app/assets"]
+        }
+        test { java.srcDirs = ["test"] }
+    }
+}
+
+dependencies { testImplementation "junit:junit:4.13.2" }
+
+// Run the unit tests before packaging, so a broken Slash never ships.
+tasks.matching { it.name == "assembleDebug" }.configureEach { dependsOn "testDebugUnitTest" }
