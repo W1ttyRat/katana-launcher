@@ -11,7 +11,7 @@
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     </queries>
     <application android:label="Katana Theme" android:icon="@drawable/iconback">
-        <activity android:name=".SettingsActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity android:name=".SettingsActivity" android:exported="true" android:theme="@style/Katana.Settings">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -25,7 +25,7 @@
         </activity>
         <activity android:name=".LauncherActivity" android:exported="true" android:label="Katana" android:launchMode="singleTask"
             android:stateNotNeeded="true" android:excludeFromRecents="true" android:clearTaskOnLaunch="true" android:resumeWhilePausing="true"
-            android:screenOrientation="nosensor" android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
+            android:screenOrientation="nosensor" android:windowSoftInputMode="adjustResize" android:theme="@style/Katana.Home">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.HOME"/>
