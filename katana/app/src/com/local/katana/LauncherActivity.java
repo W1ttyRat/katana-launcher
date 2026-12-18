@@ -61,7 +61,7 @@ public class LauncherActivity extends Activity {
     private AppRepo repo;
     private IconRenderer icons;
     private HomeStore home;
-    private int iconDp, layout; // icon size and grid change count from SettingsActivity, as of onCreate
+    private int iconDp, icon, labelDp; // icon size from SettingsActivity as of onCreate; icon and label width as drawn, capped to a cell
     private AppWidgetHost host;
     private AppWidgetManager widgets;
     private GridLayout grid;
@@ -103,7 +103,11 @@ public class LauncherActivity extends Activity {
         icons = new IconRenderer(this);
         home = new HomeStore(this);
         iconDp = getSharedPreferences("home", 0).getInt(SettingsActivity.ICON, 56);
-        layout = getSharedPreferences("home", 0).getInt(SettingsActivity.LAYOUT, 0);
+        android.content.res.Configuration cf = getResources().getConfiguration();
+        // shortcut: estimates the cell from the screen size (padding, dock and bars), measure the grid if icons still clip
+        int cellW = (cf.screenWidthDp - 16) / home.cols, cellH = (cf.screenHeightDp - 140) / home.rows;
+        icon = Math.max(24, Math.min(iconDp, Math.min(cellW - 8, cellH - 20))); // 20dp leaves room for the label
+        labelDp = Math.min(Math.max(72, icon + 8), cellW + 4);
         widgets =AppWidgetManager.getInstance(this);
         host = new AppWidgetHost(this, HOST_ID);
         if (b != null) pending = b.getIntArray("pending"); // recreated while a widget was being bound or configured
@@ -286,8 +290,14 @@ public class LauncherActivity extends Activity {
     @Override protected void onStart() {
         super.onStart(); host.startListening();
         SharedPreferences hp = getSharedPreferences("home", 0);
-        // SettingsActivity saved a new grid or icon size: rebuild everything from the saved layout
-        if (hp.getInt(SettingsActivity.ICON, 56) != iconDp || hp.getInt(SettingsActivity.LAYOUT, 0) != layout) { recreate(); return; }
+        // SettingsActivity asked for a new grid: move this copy of home (the only writer), then rebuild everything for the new grid or icon size
+        int nc = hp.getInt(SettingsActivity.COLS, home.cols), nr = hp.getInt(SettingsActivity.ROWS, home.rows);
+        if (nc != home.cols || nr != home.rows) {
+            if (home.resize(nc, nr)) home.save(); else Toast.makeText(this, "Not enough room on the home screen for that grid", Toast.LENGTH_SHORT).show();
+            hp.edit().remove(SettingsActivity.COLS).remove(SettingsActivity.ROWS).apply();
+            recreate(); return;
+        }
+        if (hp.getInt(SettingsActivity.ICON, 56) != iconDp) { recreate(); return; }
         scan.setVisibility(hp.getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
         int rim = hp.getInt("rim", 0); // may have changed in SettingsActivity
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
@@ -387,11 +397,11 @@ public class LauncherActivity extends Activity {
             if (a == null) continue;
             if (g.getChildCount() == 4) break;
             ImageView i = new ImageView(this); icons.bind(a, i);
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(); lp.width = lp.height = dp(iconDp - 14) / 2;
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(); lp.width = lp.height = dp(icon - 14) / 2;
             g.addView(i, lp);
         }
         l.removeViewAt(0);
-        l.addView(g, 0, new LinearLayout.LayoutParams(dp(iconDp), dp(iconDp)));
+        l.addView(g, 0, new LinearLayout.LayoutParams(dp(icon), dp(icon)));
         ((TextView) l.getChildAt(1)).setText(f.name);
         l.setContentDescription("Folder " + f.name);
         return l;
@@ -776,11 +786,11 @@ public class LauncherActivity extends Activity {
             }
             return false;
         });
-        l.addView(new ImageView(this), new LinearLayout.LayoutParams(dp(iconDp), dp(iconDp)));
+        l.addView(new ImageView(this), new LinearLayout.LayoutParams(dp(icon), dp(icon)));
         TextView t = new TextView(this);
         t.setTextColor(Color.WHITE); t.setTextSize(11); t.setLetterSpacing(-0.05f); t.setShadowLayer(4, 0, 1, 0xFF0D0E14); // the mono font runs wide; this keeps a gap between neighbours
         t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END); t.setGravity(Gravity.CENTER);
-        l.addView(t, new LinearLayout.LayoutParams(dp(Math.max(72, iconDp + 8)), -2));
+        l.addView(t, new LinearLayout.LayoutParams(dp(labelDp), -2));
         return l;
     }
     private void bind(View v, AppRepo.App a) {

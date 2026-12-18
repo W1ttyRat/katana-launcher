@@ -24,6 +24,13 @@ public class HomeStoreCheck {
         assertEquals("a", h.cells[7]);
         assertArrayEquals(new int[] { 7, 12, 5, 2 }, h.widgets.get(0));
     }
+    @Test public void neverShrinksWidgets() {
+        HomeStore h = new HomeStore();
+        h.widgets.add(new int[] { 7, 0, 4, 2 });
+        assertFalse(h.resize(3, 6));
+        assertEquals(5, h.cols);
+        assertArrayEquals(new int[] { 7, 0, 4, 2 }, h.widgets.get(0));
+    }
     @Test public void refusesWhenFull() {
         HomeStore h = new HomeStore();
         for (int i = 0; i < h.grid; i++) h.cells[i] = "app" + i;

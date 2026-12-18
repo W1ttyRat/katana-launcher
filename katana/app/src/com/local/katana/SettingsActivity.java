@@ -26,7 +26,7 @@ import android.widget.TextView;
 public class SettingsActivity extends Activity {
     private LinearLayout list;
 
-    static final String ICON = "icon", LAYOUT = "layout"; // icon size in dp; bumped on each grid change so the launcher reloads home.json
+    static final String ICON = "icon", COLS = "cols", ROWS = "rows"; // icon size in dp; requested grid, applied and cleared by the launcher
     private static final int[] SIZES = { 48, 56, 64, 72 };
     private static final String[] SIZE_NAMES = { "Small", "Medium", "Large", "Extra large" };
     private static final String[] COUNTS = { "3", "4", "5", "6", "7", "8" }; // grid columns or rows
@@ -167,19 +167,19 @@ public class SettingsActivity extends Activity {
         return dp + " dp";
     }
 
-    /** Home grid columns or rows. Moves the saved layout onto the new grid right away, so nothing on it is lost. */
+    /** Home grid columns or rows. Checks the saved layout fits, then asks the launcher to move it, so its own copy of home stays the only writer. */
     private View gridRow(SharedPreferences hp, boolean cols) {
         HomeStore h = new HomeStore(this);
-        int now = cols ? h.cols : h.rows;
+        int nc = hp.getInt(COLS, h.cols), nr = hp.getInt(ROWS, h.rows), now = cols ? nc : nr;
         String title = cols ? "Grid columns" : "Grid rows";
         return row(R.drawable.ic_palette, title, String.valueOf(now), true, chevron(), () -> Hud.show(Hud.dialog(this).setTitle(title)
                 .setSingleChoiceItems(COUNTS, now - 3, (d, w) -> {
                     d.dismiss();
                     int n = w + 3;
                     if (n == now) return;
-                    if (!h.resize(cols ? n : h.cols, cols ? h.rows : n)) { Hud.show(Hud.dialog(this).setMessage("Not enough room on the home screen for that grid.")); return; }
-                    h.save();
-                    hp.edit().putInt(LAYOUT, hp.getInt(LAYOUT, 0) + 1).apply();
+                    int c = cols ? n : nc, r = cols ? nr : n;
+                    if (!h.resize(c, r)) { Hud.show(Hud.dialog(this).setMessage("Not enough room on the home screen for that grid.")); return; } // dry run, never saved
+                    hp.edit().putInt(COLS, c).putInt(ROWS, r).apply();
                     render();
                 })));
     }

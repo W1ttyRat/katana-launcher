@@ -83,7 +83,7 @@ class HomeStore {
     }
 
     /**
-     * Moves everything onto an nc x nr grid: widgets first, at their old row and column (shifted in, then shrunk, if needed),
+     * Moves everything onto an nc x nr grid: widgets first, at their old row and column (shifted in, or moved, if needed; never shrunk),
      * then apps and folders at their old cell, else the first free one. Changes nothing and returns false if it can't all fit.
      */
     boolean resize(int nc, int nr) {
@@ -91,12 +91,10 @@ class HomeStore {
         boolean[] used = new boolean[ng];
         List<int[]> nw = new ArrayList<>();
         for (int[] w : widgets) {
-            int ww = Math.min(w[2], nc), wh = Math.min(w[3], nr), at;
-            while ((at = spot(used, nc, nr, w[1] / cols, w[1] % cols, ww, wh)) < 0) {
-                if (ww == 1 && wh == 1) return false;
-                if (ww >= wh && ww > 1) ww--; else wh--;
-            }
-            nw.add(new int[] { w[0], at, ww, wh });
+            // a widget's size is its provider's call (it may not be resizable), so one that no longer fits blocks the change
+            int at = w[2] > nc || w[3] > nr ? -1 : spot(used, nc, nr, w[1] / cols, w[1] % cols, w[2], w[3]);
+            if (at < 0) return false;
+            nw.add(new int[] { w[0], at, w[2], w[3] });
         }
         String[] nCells = new String[ng + DOCK];
         System.arraycopy(cells, grid, nCells, ng, DOCK);
@@ -148,19 +146,22 @@ class HomeStore {
         JSONArray w = new JSONArray();
         for (int[] x : widgets) w.put(new JSONArray().put(x[0]).put(x[1]).put(x[2]).put(x[3]));
         // one file, so a grid change never leaves cells and widget positions on different grids
-        try { write(file, new JSONObject().put("cols", cols).put("rows", rows).put("cells", a).put("widgets", w)); } catch (Exception ignored) {} // put only throws on non-finite numbers
-        widgetFile.delete(); // pre grid-size widget list, now in home.json
+        try {
+            // pre grid-size widget list, now in home.json; kept until home.json holds the widgets
+            if (write(file, new JSONObject().put("cols", cols).put("rows", rows).put("cells", a).put("widgets", w))) widgetFile.delete();
+        } catch (Exception ignored) {} // put only throws on non-finite numbers
     }
 
     private static String read(AtomicFile f) throws Exception {
         return new String(f.readFully(), StandardCharsets.UTF_8).trim();
     }
-    private static void write(AtomicFile f, Object a) {
+    private static boolean write(AtomicFile f, Object a) {
         FileOutputStream o = null;
         try {
             o = f.startWrite();
             o.write(a.toString().getBytes(StandardCharsets.UTF_8));
             f.finishWrite(o);
-        } catch (Exception e) { if (o != null) f.failWrite(o); }
+            return true;
+        } catch (Exception e) { if (o != null) f.failWrite(o); return false; }
     }
 }
