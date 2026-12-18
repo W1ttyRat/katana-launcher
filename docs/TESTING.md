@@ -42,15 +42,15 @@ powershell -NoProfile -File katana\build.ps1
 
 ## 6. Package install and uninstall
 
-Use any user-installed app as `<pkg>` (`adb shell pm list packages -3`).
+Use a small Play Store app as `<pkg>`. `-k` keeps its data; reinstall it from the Play Store (`cmd package install-existing` does not bring back a Play Store app, and HyperOS refuses to uninstall its own apps such as Calculator).
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell pm uninstall -k --user 0 <pkg>
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell cmd package install-existing <pkg>
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -a android.intent.action.VIEW -d "market://details?id=<pkg>"
 ```
 
 - Put the app on home first. After uninstall, expect it gone from the app list and its home cell empty, without a restart.
-- After reinstall, expect it back in the app list and back in its home cell.
+- After reinstalling from the Play Store, expect it back in the app list and back in its home cell.
 - From the app menu, tap "Uninstall". Expect the system uninstall dialog; system apps have no Uninstall item.
 
 ## 7. Screen rotation lock
@@ -62,3 +62,10 @@ Use any user-installed app as `<pkg>` (`adb shell pm list packages -3`).
 
 | Date | Build (commit) | Device / OS | Step | Result | Notes |
 |------|----------------|-------------|------|--------|-------|
+| 2026-12-18 | 82c7f15 | Xiaomi 15T (2506BPN68G), Android 16, HyperOS OS3.0.13.0 | 1. Install | Pass | |
+| 2026-12-18 | 82c7f15 | same | 2. Default home | Pass | Katana holds the home role; back key not checked |
+| 2026-12-18 | 82c7f15 | same | 3. Reboot | Pass | Same home, dock and clock widget after unlock, temperature shown |
+| 2026-12-18 | 82c7f15 | same | 4. Widgets | Partial | Placed neon clock survives reboot; add, move, resize and remove not run |
+| 2026-12-18 | 82c7f15 | same | 5. Weather | Pass | Location allowed all the time, 2° shown; permanent denial not rechecked |
+| 2026-12-18 | 82c7f15 | same | 6. Packages | Pass | Translate removed from and restored to the app list live; not on home, so home cell not checked |
+| 2026-12-18 | 82c7f15 | same | 7. Rotation lock | Pass | Forced landscape over adb (`user_rotation 1`), home stayed portrait |
