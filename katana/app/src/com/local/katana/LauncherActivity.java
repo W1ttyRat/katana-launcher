@@ -6,8 +6,13 @@ import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
+import android.app.AlarmManager;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.ShortcutInfo;
 import android.net.Uri;
@@ -66,7 +71,7 @@ public class LauncherActivity extends Activity {
     private GridView list;
     private EditText search;
     private TextView remove, bubble;
-    private View scan; // scanline overlay
+    private View scan, footprint; // scanline overlay; drop target outline
     private final List<AppRepo.App> shown = new ArrayList<>(); // app list filtered by the search text
     private boolean drawerOpen, railTouch;
     private PopupMenu menu; // open app menu, its icon, and the drag that moving the finger starts
@@ -78,6 +83,16 @@ public class LauncherActivity extends Activity {
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
     private boolean rebuildPosted;
     private int dragOffset; // cell grabbed within the dragged widget, as row * COLS + col
+    // keeps HUD widgets live: battery broadcasts come often (voltage, temperature), so only level, plug or status changes redraw
+    private final BroadcastReceiver hudLive = new BroadcastReceiver() {
+        int last = -1;
+        @Override public void onReceive(Context c, Intent i) {
+            if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(i.getAction())) { HudWidget.update(c, HudWidget.NEXT); return; }
+            // plugged flags fit in 4 bits (dock is 8), status values below 8
+            int now = (i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 16 + i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) * 8 + i.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
+            if (now != last) { last = now; HudWidget.update(c, HudWidget.BATTERY); }
+        }
+    };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -94,6 +109,9 @@ public class LauncherActivity extends Activity {
             if (!used) host.deleteAppWidgetId(id);
         }
         repo = new AppRepo(this, () -> { icons.clear(); filter(); buildGrid(); });
+        IntentFilter live = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        live.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
+        registerReceiver(hudLive, live);
 
         FrameLayout root = new FrameLayout(this);
         desk = new FrameLayout(this); // home content, kept between the system bars
@@ -104,6 +122,9 @@ public class LauncherActivity extends Activity {
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(-1, -1);
         gp.bottomMargin = dp(108); // room for the dock
         desk.addView(grid, gp);
+        footprint = new View(this); // drop target outline while dragging, see showFootprint
+        footprint.setVisibility(View.GONE);
+        desk.addView(footprint, new FrameLayout.LayoutParams(0, 0));
 
         dock = new LinearLayout(this);
         dock.setBackground(Hud.frame(this, Hud.VIOLET, 0x660D0E14));
@@ -263,13 +284,15 @@ public class LauncherActivity extends Activity {
         scan.setVisibility(getSharedPreferences("home", 0).getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
         int rim = getSharedPreferences("home", 0).getInt("rim", 0); // may have changed in SettingsActivity
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
+        HudWidget.update(this, HudWidget.NEXT); // calendar events have no broadcast; coming home refreshes them
     }
+    @Override public void onRequestPermissionsResult(int req, String[] p, int[] g) { HudWidget.update(this, HudWidget.NEXT); } // calendar access from the HUD style menu
     @Override protected void onRestart() { // back from an app or the lock screen: home wipes in along the slash
         super.onRestart();
         if (!drawerOpen && Slash.on(this, Slash.HOME)) Slash.play(desk, Slash.ms(this), true, null);
     }
     @Override protected void onStop() { host.stopListening(); super.onStop(); }
-    @Override protected void onDestroy() { repo.close(); icons.close(); super.onDestroy(); }
+    @Override protected void onDestroy() { unregisterReceiver(hudLive); repo.close(); icons.close(); super.onDestroy(); }
 
     private void showDrawer(boolean show) {
         if (show == drawerOpen) return;
@@ -444,8 +467,8 @@ public class LauncherActivity extends Activity {
         Object s = e.getLocalState();
         switch (e.getAction()) {
             case DragEvent.ACTION_DRAG_STARTED: if (!(s instanceof String)) remove.setVisibility(View.VISIBLE); return true;
-            case DragEvent.ACTION_DRAG_ENTERED: f.setBackgroundResource(R.drawable.bg_card); return true;
-            case DragEvent.ACTION_DRAG_EXITED: f.setBackground(null); return true;
+            case DragEvent.ACTION_DRAG_ENTERED: showFootprint(f, cell, s); return true;
+            case DragEvent.ACTION_DRAG_EXITED: footprint.setVisibility(View.GONE); return true;
             case DragEvent.ACTION_DROP:
                 if (s instanceof int[]) return dropWidget((int[]) s, cell);
                 if (home.widgetAt(cell) != null) return false; // under a widget
@@ -469,20 +492,41 @@ public class LauncherActivity extends Activity {
                 // every cell gets this; rebuild once, after the current dispatch
                 if (!rebuildPosted) {
                     rebuildPosted = true;
-                    grid.post(() -> { rebuildPosted = false; remove.setVisibility(View.GONE); buildGrid(); });
+                    grid.post(() -> { rebuildPosted = false; remove.setVisibility(View.GONE); footprint.setVisibility(View.GONE); buildGrid(); });
                 }
                 return true;
         }
         return true;
     }
 
+    /** Outlines where the drag would land: the hovered cell, or the dragged widget's whole area, pink if another widget is in the way. */
+    private void showFootprint(View f, int cell, Object s) {
+        View a = f, b = f;
+        boolean ok = true;
+        if (s instanceof int[]) {
+            if (cell >= HomeStore.GRID) return; // widgets never go in the dock
+            int[] w = (int[]) s; int to = widgetTarget(w, cell);
+            a = grid.getChildAt(to); b = grid.getChildAt(to + (w[3] - 1) * HomeStore.COLS + w[2] - 1); // cells are the grid's first children, in order
+            for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) { int[] o = home.widgetAt(to + r * HomeStore.COLS + c); ok &= o == null || o == w; }
+        }
+        View p = (View) a.getParent();
+        footprint.setBackground(Hud.frame(this, ok ? Hud.VIOLET : Hud.PINK, ok ? 0x338F86FF : 0x33FF2D8A));
+        footprint.setX(p.getX() + a.getLeft()); footprint.setY(p.getY() + a.getTop());
+        footprint.getLayoutParams().width = b.getRight() - a.getLeft(); footprint.getLayoutParams().height = b.getBottom() - a.getTop();
+        footprint.requestLayout(); footprint.setVisibility(View.VISIBLE);
+    }
+
+    /** Top-left cell a dragged widget lands on, clamped so a drop near an edge snaps into the grid instead of failing. */
+    private int widgetTarget(int[] w, int cell) {
+        int row = Math.max(0, Math.min(HomeStore.ROWS - w[3], cell / HomeStore.COLS - dragOffset / HomeStore.COLS));
+        int col = Math.max(0, Math.min(HomeStore.COLS - w[2], cell % HomeStore.COLS - dragOffset % HomeStore.COLS));
+        return row * HomeStore.COLS + col;
+    }
+
     /** Moves a dragged widget so the cell it was grabbed by lands on the drop cell; dropping it in place opens its menu. */
     private boolean dropWidget(int[] w, int cell) {
         if (cell >= HomeStore.GRID) return false;
-        // clamp, so a drop near an edge snaps into the grid instead of failing
-        int row = Math.max(0, Math.min(HomeStore.ROWS - w[3], cell / HomeStore.COLS - dragOffset / HomeStore.COLS));
-        int col = Math.max(0, Math.min(HomeStore.COLS - w[2], cell % HomeStore.COLS - dragOffset % HomeStore.COLS));
-        int to = row * HomeStore.COLS + col;
+        int to = widgetTarget(w, cell), row = to / HomeStore.COLS, col = to % HomeStore.COLS;
         if (to == w[1]) { grid.post(() -> widgetMenu(w, widgets.getAppWidgetInfo(w[0]))); return false; }
         // icons under the new spot move to the nearest free cells; other widgets are never moved
         List<Integer> bumped = new ArrayList<>(), spots = new ArrayList<>();
@@ -650,14 +694,17 @@ public class LauncherActivity extends Activity {
         for (int h = 1; h <= HomeStore.ROWS; h++)
             for (int c = 1; c <= HomeStore.COLS; c++)
                 if ((hz || c == w[2]) && (vt || h == w[3]) && (c != w[2] || h != w[3]) && fits(w[1], c, h, w)) sizes.add(new int[] { c, h });
-        String[] items = new String[sizes.size() + 1];
+        int first = HudWidget.kind(this, w[0]) >= 0 ? 2 : 1; // HUD widgets get Style after Remove
+        String[] items = new String[sizes.size() + first];
         items[0] = "Remove";
-        for (int i = 0; i < sizes.size(); i++) items[i + 1] = "Resize to " + sizes.get(i)[0] + "x" + sizes.get(i)[1];
+        if (first == 2) items[1] = "Style";
+        for (int i = 0; i < sizes.size(); i++) items[i + first] = "Resize to " + sizes.get(i)[0] + "x" + sizes.get(i)[1];
         slashMenu(Hud.show(Hud.dialog(this)
                 .setTitle(info.loadLabel(getPackageManager()) + " (" + w[2] + "x" + w[3] + ")")
                 .setItems(items, (d, i) -> {
                     if (i == 0) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); }
-                    else { w[2] = sizes.get(i - 1)[0]; w[3] = sizes.get(i - 1)[1]; cover(w); }
+                    else if (i < first) { HudWidget.style(this, w[0]); return; }
+                    else { w[2] = sizes.get(i - first)[0]; w[3] = sizes.get(i - first)[1]; cover(w); }
                     home.save(); buildGrid();
                 })).getWindow().getDecorView(), true);
     }

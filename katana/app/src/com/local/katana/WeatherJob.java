@@ -1,4 +1,4 @@
-// Refreshes coordinates from the last known location, fetches current temperature from Open-Meteo, then refreshes the widget.
+// Refreshes coordinates from the last known location, fetches current temperature and weather code from Open-Meteo, then refreshes the widgets.
 package com.local.katana;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
@@ -36,14 +36,15 @@ public class WeatherJob extends JobService {
                 try { Location l = lastKnown(this); if (l != null) saveCoords(this, l); } catch (SecurityException e) { }
                 android.content.SharedPreferences sp = getSharedPreferences("w", 0);
                 if (sp.contains("lat")) {
-                    String u = "https://api.open-meteo.com/v1/forecast?current=temperature_2m&latitude=" + sp.getString("lat", "") + "&longitude=" + sp.getString("lon", "");
+                    String u = "https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&latitude=" + sp.getString("lat", "") + "&longitude=" + sp.getString("lon", "");
                     HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
                     h.setConnectTimeout(10000); h.setReadTimeout(10000);
                     try (InputStream in = h.getInputStream()) {
-                        double t = new JSONObject(new String(in.readAllBytes())).getJSONObject("current").getDouble("temperature_2m");
-                        sp.edit().putString("t", String.valueOf(Math.round(t))).apply();
+                        JSONObject cur = new JSONObject(new String(in.readAllBytes())).getJSONObject("current");
+                        sp.edit().putString("t", String.valueOf(Math.round(cur.getDouble("temperature_2m")))).putInt("c", cur.optInt("weather_code", -1)).apply();
                     }
                     ClockWidget.update(this);
+                    HudWidget.update(this, HudWidget.WEATHER);
                 }
             } catch (Exception e) { /* keep old value, periodic job retries */ }
             jobFinished(p, false);
