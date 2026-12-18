@@ -218,24 +218,18 @@ class HomeStore {
 
     boolean save() {
         if (stale()) return false; // never write an old layout over a restored one
-        try {
-            // folders first: a crash before home.json is written leaves an unused folder, not a cell pointing at a missing one
-            if (!write(folderFile, foldersJson()) || !write(file, toJson())) return false;
-            widgetFile.delete(); // pre grid-size widget list, now in home.json; kept until home.json holds the widgets
-            return true;
-        } catch (JSONException e) { return false; } // put only throws on non-finite numbers
+        FileOutputStream f = null, h = null;
+        try { // write both before replacing either, so a full disk leaves the old pair intact
+            f = folderFile.startWrite(); f.write(foldersJson().toString().getBytes(StandardCharsets.UTF_8));
+            h = file.startWrite(); h.write(toJson().toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) { folderFile.failWrite(f); file.failWrite(h); return false; }
+        // folders first: a crash before home.json is replaced leaves an unused folder, not a cell pointing at a missing one
+        folderFile.finishWrite(f); file.finishWrite(h);
+        widgetFile.delete(); // pre grid-size widget list, now in home.json; kept until home.json holds the widgets
+        return true;
     }
 
     private static String read(AtomicFile f) throws Exception {
         return new String(f.readFully(), StandardCharsets.UTF_8).trim();
-    }
-    private static boolean write(AtomicFile f, Object a) {
-        FileOutputStream o = null;
-        try {
-            o = f.startWrite();
-            o.write(a.toString().getBytes(StandardCharsets.UTF_8));
-            f.finishWrite(o);
-            return true;
-        } catch (Exception e) { if (o != null) f.failWrite(o); return false; }
     }
 }
