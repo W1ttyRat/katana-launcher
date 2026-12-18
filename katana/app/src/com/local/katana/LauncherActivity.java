@@ -214,7 +214,16 @@ public class LauncherActivity extends Activity {
         column.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(52));
         sl.setMargins(dp(16), dp(4), dp(16), dp(12));
-        column.addView(search, sl);
+        ImageView gear = new ImageView(this);
+        gear.setImageResource(R.drawable.ic_settings); gear.setColorFilter(Hud.VIOLET); gear.setScaleType(ImageView.ScaleType.CENTER);
+        gear.setBackgroundResource(R.drawable.bg_card); gear.setContentDescription("Katana settings");
+        gear.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        LinearLayout bar = new LinearLayout(this);
+        bar.addView(search, new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(dp(52), -1);
+        gl.setMarginStart(dp(8));
+        bar.addView(gear, gl);
+        column.addView(bar, sl);
 
         bubble = new TextView(this); // current rail letter while dragging
         bubble.setTextSize(40); bubble.setTextColor(0xFFFF2D8A); bubble.setGravity(Gravity.CENTER);
