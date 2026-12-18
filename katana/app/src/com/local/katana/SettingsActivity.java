@@ -187,9 +187,11 @@ public class SettingsActivity extends Activity {
             } catch (Exception e) { toast("Export failed"); }
         } else if (req == REQ_IMPORT) {
             try (InputStream in = getContentResolver().openInputStream(data.getData())) {
-                byte[] b = in.readNBytes(MAX_BACKUP + 1);
-                if (b.length > MAX_BACKUP) throw new IOException("too big");
-                int lost = Backup.restore(this, new String(b, StandardCharsets.UTF_8));
+                byte[] b = new byte[MAX_BACKUP + 1];
+                int n = 0;
+                for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; ) n += r; // readNBytes needs Android 13
+                if (n > MAX_BACKUP) throw new IOException("too big");
+                int lost = Backup.restore(this, new String(b, 0, n, StandardCharsets.UTF_8));
                 ClockWidget.update(this); HudWidget.update(this, HudWidget.WEATHER); // the temperature unit may have changed
                 toast(lost == 0 ? "Layout imported" : "Layout imported, widgets to add again: " + lost);
             } catch (Exception e) { toast("Import failed, nothing was changed"); } // unreadable, or not a Katana backup
