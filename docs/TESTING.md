@@ -1,13 +1,17 @@
 # Device test checklist
 
 Manual checks on the Xiaomi 15T before merging launcher changes. Run them in order; each step lists what to do and what should happen.
-`adb` below means `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"`.
+Run this once per PowerShell session so `adb` below works:
+
+```powershell
+Set-Alias adb "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+```
 
 ## 1. Install
 
 ```powershell
 powershell -NoProfile -File katana\build.ps1
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r katana\katana.apk
+adb install -r katana\katana.apk
 ```
 
 - Expect `Success`. "Katana Theme" appears in the app list.
@@ -21,7 +25,7 @@ powershell -NoProfile -File katana\build.ps1
 ## 3. Reboot
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reboot
+adb reboot
 ```
 
 - After unlock, expect Katana as home with the same grid, dock, folders and widgets as before.
@@ -42,30 +46,34 @@ powershell -NoProfile -File katana\build.ps1
 
 ## 6. Package install and uninstall
 
-Use a small Play Store app as `<pkg>`. `-k` keeps its data; reinstall it from the Play Store (`cmd package install-existing` does not bring back a Play Store app, and HyperOS refuses to uninstall its own apps such as Calculator).
+Use a small Play Store app as `<pkg>` and put it on home first. `-k` keeps its data; reinstall it from the Play Store (`cmd package install-existing` does not bring back a Play Store app, and HyperOS refuses to uninstall its own apps such as Calculator).
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell pm uninstall -k --user 0 <pkg>
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -a android.intent.action.VIEW -d "market://details?id=<pkg>"
+adb shell pm uninstall -k --user 0 <pkg>
+adb shell am start -a android.intent.action.VIEW -d "market://details?id=<pkg>"
 ```
 
-- Put the app on home first. After uninstall, expect it gone from the app list and its home cell empty, without a restart.
+- After uninstall, expect it gone from the app list and its home cell empty, without a restart.
 - After reinstalling from the Play Store, expect it back in the app list and back in its home cell.
 - From the app menu, tap "Uninstall". Expect the system uninstall dialog; system apps have no Uninstall item.
 
 ## 7. Screen rotation lock
 
-- Turn on auto-rotate in quick settings, rotate the phone to landscape on the home screen and in the app list.
-- Expect home to stay portrait. Opened apps still rotate normally.
+Force landscape over adb, check the home screen and the app list, then restore auto-rotate:
+
+```powershell
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell settings put system user_rotation 0
+adb shell settings put system accelerometer_rotation 1
+```
+
+- While forced to landscape, expect home and the app list to stay portrait. Opened apps still rotate.
 
 ## Results
 
-| Date | Build (commit) | Device / OS | Step | Result | Notes |
-|------|----------------|-------------|------|--------|-------|
-| 2026-12-18 | 82c7f15 | Xiaomi 15T (2506BPN68G), Android 16, HyperOS OS3.0.13.0 | 1. Install | Pass | |
-| 2026-12-18 | 82c7f15 | same | 2. Default home | Pass | Katana holds the home role; back key keeps home in front |
-| 2026-12-18 | 82c7f15 | same | 3. Reboot | Pass | Same home, dock and clock widget after unlock, temperature shown |
-| 2026-12-18 | 82c7f15 | same | 4. Widgets | Pass | Neon clock survives reboot; neon analog added, moved, resized to 4x2 (kept after force-stop), removed; Translate "Voice" bound without a prompt, removed |
-| 2026-12-18 | 82c7f15 | same | 5. Weather | Pass | Location allowed all the time, 2° shown; permanent denial not rechecked |
-| 2026-12-18 | 82c7f15 | same | 6. Packages | Pass | Translate removed from and restored to the app list live; home cell cleared and refilled live (checked with `pm disable-user` / `pm enable`); menu Uninstall opens the system dialog |
-| 2026-12-18 | 82c7f15 | same | 7. Rotation lock | Pass | Forced landscape over adb (`user_rotation 1`), home stayed portrait |
+One row per run. List only steps that failed or need a note.
+
+| Date | Build (commit) | Device / OS | Result | Notes |
+|------|----------------|-------------|--------|-------|
+| 2026-12-18 | 82c7f15 | Xiaomi 15T (2506BPN68G), Android 16, HyperOS OS3.0.13.0 | All 7 pass | 4: neon analog resized to 4x2 and kept after force-stop; Translate "Voice" bound without a prompt. 5: permanent location denial not rechecked. 6: home cell refresh checked with `pm disable-user` / `pm enable`. 7: forced landscape over adb (`user_rotation 1`). |
