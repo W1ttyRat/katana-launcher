@@ -30,7 +30,7 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 | HUD weather | 2x1 | Temperature and condition |
 | HUD next alarm | 2x1 | Next alarm or calendar event, whichever is sooner (events need calendar access) |
 
-All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access.
+All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Settings > Appearance > Temperature unit picks °, °C or °F. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access.
 
 ## Icon styles
 
@@ -48,7 +48,7 @@ The APK also works as an icon theme in Nova Launcher, with the white hairline st
   <img src="docs/images/icon-border.jpg" width="32%" alt="Icon border picker in a HUD-framed dialog">
 </p>
 
-Long-press an empty spot on the home screen to add a widget or open Settings.
+Long-press an empty spot on the home screen to add a widget or open Settings. Settings also opens from the gear next to search in the app list, or from the Katana Settings app.
 
 ## Theme
 
@@ -60,7 +60,7 @@ Labels, menus and HUD readouts use Space Mono. Panels are see-through glass, so 
 
 ## Download
 
-Get the APK from [Releases](https://github.com/W1ttyRat/katana-launcher/releases), allow installs from unknown sources and open it. Then open Katana Theme, tap "Default home app" and pick Katana. Releases are test builds signed with a debug key.
+Get the APK from [Releases](https://github.com/W1ttyRat/katana-launcher/releases), allow installs from unknown sources and open it. Then open Katana Settings, tap "Default home app" and pick Katana. Releases are test builds signed with a debug key.
 
 ## Build from source
 
