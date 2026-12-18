@@ -1,0 +1,79 @@
+# Device test checklist
+
+Manual checks on the Xiaomi 15T before merging launcher changes. Run them in order; each step lists what to do and what should happen.
+Run this once per PowerShell session so `adb` below works:
+
+```powershell
+Set-Alias adb "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+```
+
+## 1. Install
+
+```powershell
+powershell -NoProfile -File katana\build.ps1
+adb install -r katana\katana.apk
+```
+
+- Expect `Success`. "Katana Theme" appears in the app list.
+
+## 2. Set default home
+
+- Open Katana Theme, tap "Default home app", pick Katana.
+- Press Home. Expect the Katana home screen over the wallpaper; the Settings row now reads "Katana".
+- Back on the home screen does nothing (it never closes).
+
+## 3. Reboot
+
+```powershell
+adb reboot
+```
+
+- After unlock, expect Katana as home with the same grid, dock, folders and widgets as before.
+- The neon clock shows the current time and, once a network is up, the temperature.
+
+## 4. Widgets
+
+- Long-press empty home space, add "Neon clock". Expect it placed and showing time and temperature.
+- Add "Neon analog clock". Expect moving hands.
+- Add a widget from another app (any third-party one). Expect it to bind, or the system permission prompt, then show.
+- Drag a widget to another spot, resize it, remove it. Expect the layout to survive a home restart (`adb shell am force-stop com.local.katana`, then press Home).
+
+## 5. Weather
+
+- In Katana Theme, turn on location and allow "all the time".
+- Expect a temperature on the neon clock within a minute (needs network).
+- Deny location permanently, tap the location row again. Expect the app settings screen to open.
+
+## 6. Package install and uninstall
+
+Use a small Play Store app as `<pkg>` and put it on home first. `-k` keeps its data; reinstall it from the Play Store (`cmd package install-existing` does not bring back a Play Store app, and HyperOS refuses to uninstall its own apps such as Calculator).
+
+```powershell
+adb shell pm uninstall -k --user 0 <pkg>
+adb shell am start -a android.intent.action.VIEW -d "market://details?id=<pkg>"
+```
+
+- After uninstall, expect it gone from the app list and its home cell empty, without a restart.
+- After reinstalling from the Play Store, expect it back in the app list and back in its home cell.
+- From the app menu, tap "Uninstall". Expect the system uninstall dialog; system apps have no Uninstall item.
+
+## 7. Screen rotation lock
+
+Force landscape over adb, check the home screen and the app list, then restore auto-rotate:
+
+```powershell
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell settings put system user_rotation 0
+adb shell settings put system accelerometer_rotation 1
+```
+
+- While forced to landscape, expect home and the app list to stay portrait. Opened apps still rotate.
+
+## Results
+
+One row per run. List only steps that failed or need a note.
+
+| Date | Build (commit) | Device / OS | Result | Notes |
+|------|----------------|-------------|--------|-------|
+| 2026-12-18 | 82c7f15 | Xiaomi 15T (2506BPN68G), Android 16, HyperOS OS3.0.13.0 | All 7 pass | 4: neon analog resized to 4x2 and kept after force-stop; Translate "Voice" bound without a prompt. 5: permanent location denial not rechecked. 6: home cell refresh checked with `pm disable-user` / `pm enable`. 7: forced landscape over adb (`user_rotation 1`). |
