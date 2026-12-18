@@ -1,11 +1,11 @@
-# Regenerates the glass icon tile PNGs (iconback.png, iconupon.png) used by the icon pack and IconRenderer.
+# Regenerates the glass icon tile PNGs used by the icon pack and IconRenderer: iconback.png, iconupon.png (gloss plus the default white hairline rim) and icongloss.png (gloss only, IconRenderer draws the other rims).
 # Usage: python tools/make_icons.py [out_dir]   (default: katana/app/res/drawable-nodpi). Needs Pillow.
 import sys
 from pathlib import Path
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw
 
-S, INSET, R, RIM = 192, 4, 48, 4  # size, tile inset, corner radius, rim width (must match IconRenderer.SIZE)
-VIOLET, PINK = (172, 150, 255), (240, 55, 150)  # rim ends: #8F86FF and #FF2D8A, slightly lightened
+S, INSET, R, RIM = 192, 4, 48, 2  # size, tile inset, corner radius, hairline width (must match IconRenderer)
+RIM_ALPHA = 115  # white hairline at 45%, matches IconRenderer.HAIRLINE
 BOX = (INSET, INSET, S - 1 - INSET, S - 1 - INSET)
 
 
@@ -19,31 +19,30 @@ def lerp(a, b, t):
     return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
 
-def gradient(top, bottom, diagonal):
+def gradient(top, bottom):
     g = Image.new("RGB", (S, S))
-    g.putdata([lerp(top, bottom, ((x + y) / 2 if diagonal else y) / (S - 1)) for y in range(S) for x in range(S)])
+    g.putdata([lerp(top, bottom, y / (S - 1)) for y in range(S) for x in range(S)])
     return g
 
 
 def back():
-    img = gradient((38, 39, 48), (13, 14, 20), False).convert("RGBA")
+    img = gradient((38, 39, 48), (13, 14, 20)).convert("RGBA")
     img.putalpha(mask().point(lambda v: v * 238 // 255))  # dark glass, wallpaper shows through slightly
     return img
 
 
-def upon():
-    rim = gradient(VIOLET, PINK, True).convert("RGBA")
-    rim_mask = mask(RIM)
-    glow = rim.copy()
-    glow.putalpha(rim_mask.filter(ImageFilter.GaussianBlur(3)).point(lambda v: v * 3 // 4))
-    gloss = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(gloss).ellipse((-S // 3, -S // 2 - 30, S + S // 3, 64), fill=40)
-    gloss = ImageChops.multiply(gloss, mask())
+def gloss():
+    band = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(band).ellipse((-S // 3, -S // 2 - 30, S + S // 3, 64), fill=40)
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    img.paste((40, 40, 40), mask=gloss)  # top gloss: faint grey band
-    img = Image.alpha_composite(img, glow)
-    rim.putalpha(rim_mask)
-    return Image.alpha_composite(img, rim)
+    img.paste((40, 40, 40), mask=ImageChops.multiply(band, mask()))  # top gloss: faint grey band
+    return img
+
+
+def upon():
+    rim = Image.new("RGBA", (S, S), (255, 255, 255, 0))
+    rim.putalpha(mask(RIM).point(lambda v: v * RIM_ALPHA // 255))
+    return Image.alpha_composite(gloss(), rim)
 
 
 if __name__ == "__main__":
@@ -51,4 +50,5 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     back().save(out / "iconback.png")
     upon().save(out / "iconupon.png")
+    gloss().save(out / "icongloss.png")
     print("wrote", out)
