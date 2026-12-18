@@ -89,6 +89,31 @@ adb shell settings put system accelerometer_rotation 1
 - Long-press a HUD widget, drop in place, Style: change text size, alignment, accent and fields. Expect each change at once. Turning on "Calendar event" asks for calendar access; after allowing, expect the next event when it is sooner than the alarm.
 - Move and resize each one, then force-stop and press Home: expect place, size and style kept.
 
+## 10. Home pages
+
+- Long-press empty space, tap "Add page". Expect a second page and dots above the dock.
+- Fill every page, then add an app from the app list, then a widget. Expect each to land on a new page when nothing else has room, and the launcher to show that page. Cancel a widget's permission or setup screen: expect no empty page left.
+- Swipe between pages, also starting on an icon or widget. Expect the page to follow the finger and settle; a vertical swipe still opens the app list.
+- Drag an icon, then a widget, to the side of the screen and hold. Expect the page to turn and the drop to land there.
+- "Remove this page" on a page with something on it: expect a message and no change. On an empty page: expect it gone.
+- Press Home on page 2: expect page 1. Open an app from page 2 and return: expect page 2.
+
+## 11. App list extras
+
+- Open a few apps. Expect them in the top row of the app list, newest first; the row goes away while searching.
+- Long-press and swipe sideways on an empty spot in the recent row. Expect nothing to happen, also on the home screen behind it.
+- Search "ma". Expect Maps before Gmail, and Enter to open the first result.
+- Long-press an app, "Hide from app list". Expect it gone from the list, recent row and search, but kept on home. Settings > Hidden apps brings it back.
+
+## 12. Notification dots
+
+- Settings > Notification dots, allow access. Expect a pink dot on apps with a notification, also on a folder holding one, and no dot once it is cleared. Turn access off: expect no dots.
+
+## 13. Backup
+
+- Export the layout, change the home screen, import the file. Expect the old layout, folders, settings and the widgets that are still placed.
+- Import some other file. Expect "Import failed, nothing was changed".
+
 ## Results
 
 One row per run. List only steps that failed or need a note.
