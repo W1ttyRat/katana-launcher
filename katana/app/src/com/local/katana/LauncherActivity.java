@@ -124,7 +124,7 @@ public class LauncherActivity extends Activity {
             for (int[] w : home.widgets) used |= w[0] == id;
             if (!used) host.deleteAppWidgetId(id);
         }
-        repo = new AppRepo(this, () -> { icons.clear(); filter(); buildGrid(); });
+        repo = new AppRepo(this, () -> { icons.clear(); filter(); buildGrid(); if (folderKey != null) fillFolder(); });
         Dots.onChange = dotsChanged;
         IntentFilter live = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         live.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
@@ -275,7 +275,9 @@ public class LauncherActivity extends Activity {
         panel.setBackgroundResource(R.drawable.bg_card); panel.setPadding(dp(12), dp(8), dp(12), dp(16));
         panel.setClickable(true); // taps inside the panel do not close it
         panel.addView(folderName, new LinearLayout.LayoutParams(-1, -2));
-        panel.addView(folderGrid, new LinearLayout.LayoutParams(-2, -2)); // shortcut: no scrolling, fine up to ~28 apps; add a ScrollView if folders grow past that
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(folderGrid, new FrameLayout.LayoutParams(-2, -2));
+        panel.addView(scroll, new LinearLayout.LayoutParams(-2, -2));
         folder = new FrameLayout(this);
         folder.setBackgroundColor(0xB30D0E14);
         folder.setVisibility(View.GONE);
@@ -391,8 +393,18 @@ public class LauncherActivity extends Activity {
         if (f == null) return;
         folderKey = key;
         folderName.setText(f.name); folderName.clearFocus();
+        fillFolder();
+        ((View) folderGrid.getParent()).scrollTo(0, 0);
+        blur(true);
+        folder.setVisibility(View.VISIBLE); folder.setAlpha(0);
+        folder.animate().alpha(1).setDuration(150);
+    }
+
+    /** Shows the installed apps of the open folder. */
+    private void fillFolder() {
+        String key = folderKey;
         folderGrid.removeAllViews();
-        for (String k : f.apps) {
+        for (String k : home.folders.get(key).apps) {
             AppRepo.App a = repo.byKey.get(k);
             if (a == null) continue; // uninstalled: kept in case it comes back
             View v = item(); bind(v, a);
@@ -403,9 +415,6 @@ public class LauncherActivity extends Activity {
             lp.setMargins(0, dp(6), 0, dp(6));
             folderGrid.addView(v, lp);
         }
-        blur(true);
-        folder.setVisibility(View.VISIBLE); folder.setAlpha(0);
-        folder.animate().alpha(1).setDuration(150);
     }
 
     /** Hides the popup at once (a drag may be starting) and saves a changed name. */

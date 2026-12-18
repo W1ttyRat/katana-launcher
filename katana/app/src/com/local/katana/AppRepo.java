@@ -65,7 +65,10 @@ class AppRepo {
         return s;
     }
     void launch(App a, View from) {
-        la.startMainActivity(a.info.getComponentName(), a.info.getUser(), bounds(from), null);
+        try { la.startMainActivity(a.info.getComponentName(), a.info.getUser(), bounds(from), null); }
+        catch (RuntimeException e) { // uninstalled or disabled a moment ago
+            android.widget.Toast.makeText(from.getContext(), "App unavailable", android.widget.Toast.LENGTH_SHORT).show(); return;
+        }
         List<String> l = recent();
         l.remove(a.key); l.add(0, a.key);
         prefs.edit().putString(RECENT, String.join("\n", l.subList(0, Math.min(RECENTS, l.size())))).apply();
