@@ -1,9 +1,7 @@
 // Cyber HUD readout widgets for the home grid (time and date, battery, weather, next alarm or event); each keeps its own text size, alignment, fields and accent.
 package com.local.katana;
 import android.Manifest;
-import android.app.Activity;
 import android.app.AlarmManager;
-import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.appwidget.AppWidgetProviderInfo;
@@ -171,16 +169,16 @@ public class HudWidget extends AppWidgetProvider {
     }
 
     /** Style menu for a HUD widget, opened from its long-press menu. */
-    static void style(Activity a, int id) {
+    static void style(LauncherActivity a, int id) {
         int k = kind(a, id);
         if (k < 0) return;
         SharedPreferences p = prefs(a);
         String[] items = { "Text size: " + SIZES[p.getInt(id + "size", 1)], "Align: " + ALIGNS[p.getInt(id + "align", 0)], "Fields", "Accent: " + ACCENTS[p.getInt(id + "accent", 0)] };
-        show(a, Hud.dialog(a).setTitle("Style").setItems(items, (d, i) -> {
+        a.show(Hud.dialog(a).setTitle("Style").setItems(items, (d, i) -> {
             if (i == 2) { fields(a, id, k); return; }
             String key = KEYS[i];
             String[] opts = i == 0 ? SIZES : i == 1 ? ALIGNS : ACCENTS;
-            show(a, Hud.dialog(a).setTitle(items[i].split(":")[0]).setSingleChoiceItems(opts, p.getInt(id + key, i == 0 ? 1 : 0), (d2, j) -> {
+            a.show(Hud.dialog(a).setTitle(items[i].split(":")[0]).setSingleChoiceItems(opts, p.getInt(id + key, i == 0 ? 1 : 0), (d2, j) -> {
                 p.edit().putInt(id + key, j).apply();
                 update(a, AppWidgetManager.getInstance(a), id);
                 d2.dismiss();
@@ -188,13 +186,13 @@ public class HudWidget extends AppWidgetProvider {
         }));
     }
 
-    private static void fields(Activity a, int id, int k) {
+    private static void fields(LauncherActivity a, int id, int k) {
         SharedPreferences p = prefs(a);
         String[] names = FIELDS[k];
         boolean[] on = new boolean[names.length];
         int f = p.getInt(id + "fields", ~0);
         for (int i = 0; i < on.length; i++) on[i] = (f & 1 << i) != 0;
-        show(a, Hud.dialog(a).setTitle("Fields").setMultiChoiceItems(names, on, (d, i, checked) -> on[i] = checked)
+        a.show(Hud.dialog(a).setTitle("Fields").setMultiChoiceItems(names, on, (d, i, checked) -> on[i] = checked)
                 .setPositiveButton("OK", (d, w) -> {
                     int bits = 0;
                     for (int i = 0; i < on.length; i++) if (on[i]) bits |= 1 << i;
@@ -204,10 +202,5 @@ public class HudWidget extends AppWidgetProvider {
                     if (k == NEXT && on[1] && a.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED)
                         a.requestPermissions(new String[] { Manifest.permission.READ_CALENDAR }, 3);
                 }));
-    }
-
-    private static void show(Activity a, AlertDialog.Builder b) {
-        AlertDialog d = Hud.show(b);
-        if (Slash.on(a, Slash.MENU)) Slash.play(d.getWindow().getDecorView(), Slash.ms(a), true, null);
     }
 }
