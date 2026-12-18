@@ -1,4 +1,4 @@
-// Launcher settings: location for the temperature, default home app, battery exemption, icon border, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
+// Launcher settings: location for the temperature, default home app, battery exemption, icon border and size, home grid size, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -26,7 +26,12 @@ import android.widget.TextView;
 public class SettingsActivity extends Activity {
     private LinearLayout list;
 
-    private static final int BG = 0xFF0D0E14, CARD = 0xFF181922, TEXT = 0xFFECEBF5, SUB = 0xFFA7A5C4, VIOLET = 0xFF8F86FF, PINK = 0xFFFF2D8A;
+    static final String ICON = "icon", LAYOUT = "layout"; // icon size in dp; bumped on each grid change so the launcher reloads home.json
+    private static final int[] SIZES = { 48, 56, 64, 72 };
+    private static final String[] SIZE_NAMES = { "Small", "Medium", "Large", "Extra large" };
+    private static final String[] COUNTS = { "3", "4", "5", "6", "7", "8" }; // grid columns or rows
+
+    private static final int BG =0xFF0D0E14, CARD = 0xFF181922, TEXT = 0xFFECEBF5, SUB = 0xFFA7A5C4, VIOLET = 0xFF8F86FF, PINK = 0xFFFF2D8A;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -83,6 +88,13 @@ public class SettingsActivity extends Activity {
                         .setTitle("Icon border")
                         .setSingleChoiceItems(IconRenderer.STYLES, rim, (d, w) -> { hp.edit().putInt("rim", w).apply(); d.dismiss(); render(); }) // launcher applies it on resume
                         )),
+                row(R.drawable.ic_palette, "Icon size", sizeName(hp.getInt(ICON, 56)), true, chevron(), () -> {
+                    int at = 1;
+                    for (int i = 0; i < SIZES.length; i++) if (SIZES[i] == hp.getInt(ICON, 56)) at = i;
+                    Hud.show(Hud.dialog(this).setTitle("Icon size")
+                            .setSingleChoiceItems(SIZE_NAMES, at, (d, w) -> { hp.edit().putInt(ICON, SIZES[w]).apply(); d.dismiss(); render(); }));
+                }),
+                gridRow(hp, true), gridRow(hp, false),
                 toggle(hp, Hud.SCANLINES, hp.getBoolean(Hud.SCANLINES, false), "Scanlines", "Faint lines over the home screen"));
 
         int speed = 0;
@@ -148,6 +160,28 @@ public class SettingsActivity extends Activity {
         r.addView(trailing);
         r.setOnClickListener(v -> tap.run());
         return r;
+    }
+
+    private static String sizeName(int dp) {
+        for (int i = 0; i < SIZES.length; i++) if (SIZES[i] == dp) return SIZE_NAMES[i];
+        return dp + " dp";
+    }
+
+    /** Home grid columns or rows. Moves the saved layout onto the new grid right away, so nothing on it is lost. */
+    private View gridRow(SharedPreferences hp, boolean cols) {
+        HomeStore h = new HomeStore(this);
+        int now = cols ? h.cols : h.rows;
+        String title = cols ? "Grid columns" : "Grid rows";
+        return row(R.drawable.ic_palette, title, String.valueOf(now), true, chevron(), () -> Hud.show(Hud.dialog(this).setTitle(title)
+                .setSingleChoiceItems(COUNTS, now - 3, (d, w) -> {
+                    d.dismiss();
+                    int n = w + 3;
+                    if (n == now) return;
+                    if (!h.resize(cols ? n : h.cols, cols ? h.rows : n)) { Hud.show(Hud.dialog(this).setMessage("Not enough room on the home screen for that grid.")); return; }
+                    h.save();
+                    hp.edit().putInt(LAYOUT, hp.getInt(LAYOUT, 0) + 1).apply();
+                    render();
+                })));
     }
 
     /** Row with a switch for a boolean pref that is now on or off. */
