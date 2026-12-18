@@ -1,13 +1,84 @@
 # Katana launcher
 
-Custom Android home screen for a Xiaomi 15T (HyperOS, Android 15), themed around a dark violet/pink katana wallpaper.
-Single APK (`com.local.katana`) containing: animated widgets, a Nova-compatible icon pack, and (in progress) the launcher.
+Custom Android home screen with a dark violet and pink cyber HUD look. One small APK (`com.local.katana`), plain Java, no libraries: the launcher, six widgets and glass-styled icons for every app.
 
-- Design and architecture: [docs/DESIGN.md](docs/DESIGN.md)
-- Theme and palette: [docs/THEME.md](docs/THEME.md)
-- Build and install: [docs/BUILD.md](docs/BUILD.md)
-- Device test checklist: [docs/TESTING.md](docs/TESTING.md)
-- Work items: [GitHub issues](https://github.com/W1ttyRat/katana-launcher/issues)
-- Original theme setup notes: [katana/THEME_GUIDE.md](katana/THEME_GUIDE.md)
+Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 or newer.
 
-Status: widgets (neon clock with temperature, neon analog clock) and icon pack done; launcher home screen, app list, home grid, dock and widget hosting working (#2-#7).
+<p align="center">
+  <img src="docs/images/home.jpg" width="32%" alt="Home screen with clock, battery and weather widgets, glass app icons, a folder and the dock">
+  <img src="docs/images/widgets.jpg" width="32%" alt="All six Katana widgets placed on the home grid">
+  <img src="docs/images/app-list.jpg" width="32%" alt="App list filtered by a search, with the A-Z letter rail on the right">
+</p>
+
+## Features
+
+- **Home screen:** adjustable grid (3 to 8 columns and rows), 4-slot dock, folders, drag and drop, and app menus with shortcuts.
+- **App list:** swipe up for all apps, with search at the bottom and an A-Z rail on the side.
+- **Widgets:** Katana's own, plus widgets from any other app. Move and resize them on the grid.
+- **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
+- **Blade slash:** a fast violet and pink cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed is adjustable.
+- **Scanlines:** optional faint lines over the home screen, off by default.
+
+## Widgets
+
+| Widget | Default size | Shows |
+|---|---|---|
+| Neon clock | 4x2 | Time, date and temperature, with a pulsing blade glow |
+| Neon analog clock | 2x2 | Analog clock with a pulsing ring |
+| HUD time | 3x2 | Time and date |
+| HUD battery | 2x1 | 10-segment bar, percent and charging status |
+| HUD weather | 2x1 | Temperature and condition |
+| HUD next alarm | 2x1 | Next alarm or calendar event, whichever is sooner (events need calendar access) |
+
+All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access.
+
+## Icon styles
+
+<p align="center">
+  <img src="docs/images/icon-styles.jpg" alt="The same four app icons in each of the six border styles">
+</p>
+
+The APK also works as an icon theme in Nova Launcher, with the white hairline style.
+
+## Folders and settings
+
+<p align="center">
+  <img src="docs/images/folder.jpg" width="32%" alt="Open folder on a glass panel over the dimmed home screen">
+  <img src="docs/images/settings.jpg" width="32%" alt="Katana settings with system and appearance options">
+  <img src="docs/images/icon-border.jpg" width="32%" alt="Icon border picker in a HUD-framed dialog">
+</p>
+
+Long-press an empty spot on the home screen to add a widget or open Settings.
+
+## Theme
+
+| Background | Surface | Lavender | Violet glow | Hot pink | Eye red |
+|---|---|---|---|---|---|
+| `#0D0E14` | `#272831` | `#A7A5C4` | `#8F86FF` | `#FF2D8A` | `#E8174F` |
+
+Labels, menus and HUD readouts use Space Mono. Panels are see-through glass, so the wallpaper stays visible.
+
+## Download
+
+Get the APK from [Releases](https://github.com/W1ttyRat/katana-launcher/releases), allow installs from unknown sources and open it. Then open Katana Theme, tap "Default home app" and pick Katana. Releases are test builds signed with a debug key.
+
+## Build from source
+
+With the phone connected over USB and USB debugging on:
+
+```powershell
+cd katana; .\gradlew.bat assembleDebug
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build\outputs\apk\debug\katana-debug.apk
+```
+
+Requirements and signing are covered in [docs/BUILD.md](docs/BUILD.md).
+
+## Documentation
+
+- [Design and architecture](docs/DESIGN.md)
+- [Cyber HUD look](docs/CYBER_HUD.md)
+- [Theme and palette](docs/THEME.md)
+- [Build and install](docs/BUILD.md)
+- [Device test checklist](docs/TESTING.md)
+- [Original theme setup notes](katana/THEME_GUIDE.md)
+- [Issues and planned work](https://github.com/W1ttyRat/katana-launcher/issues)
