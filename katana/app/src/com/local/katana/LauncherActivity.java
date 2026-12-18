@@ -527,7 +527,7 @@ public class LauncherActivity extends Activity {
 
     /** Lowercase without accents, so "ecran" finds "Écran" and É files under E on the rail. */
     static String fold(String s) {
-        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT); // the phone's language may not turn I into i, like Turkish
+        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).replace('\u0131', 'i'); // the phone's language may not turn I into i, like Turkish, where a typed dotless i must still match I
     }
 
     /** First shown app under rail letter k, else the first under a later letter. Exact match first: some locales sort Z before T. */

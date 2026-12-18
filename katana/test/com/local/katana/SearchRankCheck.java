@@ -16,5 +16,6 @@ public class SearchRankCheck {
         java.util.Locale.setDefault(new java.util.Locale("tr"));
         try { assertEquals("instagram", LauncherActivity.fold("Instagram")); } finally { java.util.Locale.setDefault(old); }
         assertEquals("ecran", LauncherActivity.fold("\u00c9cran"));
+        assertEquals(LauncherActivity.fold("I\u015f\u0131k"), LauncherActivity.fold("\u0131\u015f\u0131k")); // dotless i, typed in lowercase
     }
 }
