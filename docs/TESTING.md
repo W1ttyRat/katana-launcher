@@ -10,8 +10,8 @@ Set-Alias adb "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 ## 1. Install
 
 ```powershell
-powershell -NoProfile -File katana\build.ps1
-adb install -r katana\katana.apk
+cd katana; .\gradlew.bat assembleDebug
+adb install -r build\outputs\apk\debug\katana-debug.apk
 ```
 
 - Expect `Success`. "Katana Theme" appears in the app list.
