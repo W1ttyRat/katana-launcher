@@ -12,6 +12,7 @@ import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.os.BatteryManager;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.ShortcutInfo;
@@ -60,6 +61,7 @@ public class LauncherActivity extends Activity {
     private AppRepo repo;
     private IconRenderer icons;
     private HomeStore home;
+    private int iconDp, icon, labelDp; // icon size from SettingsActivity as of onCreate; icon and label width as drawn, capped to a cell
     private AppWidgetHost host;
     private AppWidgetManager widgets;
     private GridLayout grid;
@@ -82,7 +84,7 @@ public class LauncherActivity extends Activity {
     private GestureDetector gestures;
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
     private boolean rebuildPosted;
-    private int dragOffset; // cell grabbed within the dragged widget, as row * COLS + col
+    private int dragOffset; // cell grabbed within the dragged widget, as row * cols + col
     // keeps HUD widgets live: battery broadcasts come often (voltage, temperature), so only level, plug or status changes redraw
     private final BroadcastReceiver hudLive = new BroadcastReceiver() {
         int last = -1;
@@ -100,7 +102,13 @@ public class LauncherActivity extends Activity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         icons = new IconRenderer(this);
         home = new HomeStore(this);
-        widgets = AppWidgetManager.getInstance(this);
+        iconDp = getSharedPreferences("home", 0).getInt(SettingsActivity.ICON, 56);
+        android.content.res.Configuration cf = getResources().getConfiguration();
+        // shortcut: estimates the cell from the screen size (padding, dock and bars), measure the grid if icons still clip
+        int cellW = (cf.screenWidthDp - 16) / home.cols, cellH = (cf.screenHeightDp - 140) / home.rows;
+        icon = Math.max(24, Math.min(iconDp, Math.min(cellW - 8, cellH - 20))); // 20dp leaves room for the label
+        labelDp = Math.min(Math.max(72, icon + 8), cellW + 4);
+        widgets =AppWidgetManager.getInstance(this);
         host = new AppWidgetHost(this, HOST_ID);
         if (b != null) pending = b.getIntArray("pending"); // recreated while a widget was being bound or configured
         for (int id : host.getAppWidgetIds()) { // free ids left by an interrupted add
@@ -117,7 +125,7 @@ public class LauncherActivity extends Activity {
         desk = new FrameLayout(this); // home content, kept between the system bars
         root.addView(desk, new FrameLayout.LayoutParams(-1, -1));
         grid = new GridLayout(this);
-        grid.setColumnCount(HomeStore.COLS); grid.setRowCount(HomeStore.ROWS);
+        grid.setColumnCount(home.cols); grid.setRowCount(home.rows);
         int pad = dp(8); grid.setPadding(pad, dp(8), pad, 0); // the Remove bar overlays the top row while dragging; drops on the rest of that row still land
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(-1, -1);
         gp.bottomMargin = dp(108); // room for the dock
@@ -166,7 +174,7 @@ public class LauncherActivity extends Activity {
             }
         };
         list = new GridView(this);
-        list.setNumColumns(HomeStore.COLS);
+        list.setNumColumns(home.cols);
         list.setVerticalSpacing(dp(12));
         list.setPadding(pad, dp(24), 0, dp(12)); list.setClipToPadding(false);
         list.setAdapter(drawerAdapter);
@@ -281,8 +289,17 @@ public class LauncherActivity extends Activity {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeFolder(); showDrawer(false); }
     @Override protected void onStart() {
         super.onStart(); host.startListening();
-        scan.setVisibility(getSharedPreferences("home", 0).getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
-        int rim = getSharedPreferences("home", 0).getInt("rim", 0); // may have changed in SettingsActivity
+        SharedPreferences hp = getSharedPreferences("home", 0);
+        // SettingsActivity asked for a new grid: move this copy of home (the only writer), then rebuild everything for the new grid or icon size
+        int nc = hp.getInt(SettingsActivity.COLS, home.cols), nr = hp.getInt(SettingsActivity.ROWS, home.rows);
+        if (nc != home.cols || nr != home.rows) {
+            if (home.resize(nc, nr)) home.save(); else Toast.makeText(this, "Not enough room on the home screen for that grid", Toast.LENGTH_SHORT).show();
+            hp.edit().remove(SettingsActivity.COLS).remove(SettingsActivity.ROWS).apply();
+            recreate(); return;
+        }
+        if (hp.getInt(SettingsActivity.ICON, 56) != iconDp) { recreate(); return; }
+        scan.setVisibility(hp.getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
+        int rim = hp.getInt("rim", 0); // may have changed in SettingsActivity
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
         HudWidget.update(this, HudWidget.NEXT); // calendar events have no broadcast; coming home refreshes them
     }
@@ -380,11 +397,11 @@ public class LauncherActivity extends Activity {
             if (a == null) continue;
             if (g.getChildCount() == 4) break;
             ImageView i = new ImageView(this); icons.bind(a, i);
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(); lp.width = dp(21); lp.height = dp(21);
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(); lp.width = lp.height = dp(icon - 14) / 2;
             g.addView(i, lp);
         }
         l.removeViewAt(0);
-        l.addView(g, 0, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        l.addView(g, 0, new LinearLayout.LayoutParams(dp(icon), dp(icon)));
         ((TextView) l.getChildAt(1)).setText(f.name);
         l.setContentDescription("Folder " + f.name);
         return l;
@@ -417,16 +434,16 @@ public class LauncherActivity extends Activity {
     private void buildGrid() {
         grid.removeAllViews(); dock.removeAllViews();
         // every grid cell gets a view so rows and columns keep equal weight; cells under a widget stay inert
-        for (int i = 0; i < HomeStore.GRID; i++) {
+        for (int i = 0; i < home.grid; i++) {
             FrameLayout f = new FrameLayout(this);
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(i / HomeStore.COLS, 1f), GridLayout.spec(i % HomeStore.COLS, 1f));
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(i / home.cols, 1f), GridLayout.spec(i % home.cols, 1f));
             lp.width = 0; lp.height = 0;
             grid.addView(f, lp);
             final int cell = i;
             if (home.widgetAt(i) == null) fillCell(f, i, false);
             else f.setOnDragListener((v, e) -> onCellDrag(f, cell, e)); // target for moving that widget by a few cells
         }
-        for (int i = HomeStore.GRID; i < home.cells.length; i++) {
+        for (int i = home.grid; i < home.cells.length; i++) {
             FrameLayout f = new FrameLayout(this);
             dock.addView(f, new LinearLayout.LayoutParams(0, -1, 1f));
             fillCell(f, i, true);
@@ -435,7 +452,7 @@ public class LauncherActivity extends Activity {
             AppWidgetProviderInfo info = widgets.getAppWidgetInfo(w[0]);
             if (info == null) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); home.save(); continue; } // provider uninstalled
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
-                    GridLayout.spec(w[1] / HomeStore.COLS, w[3], GridLayout.FILL), GridLayout.spec(w[1] % HomeStore.COLS, w[2], GridLayout.FILL));
+                    GridLayout.spec(w[1] / home.cols, w[3], GridLayout.FILL), GridLayout.spec(w[1] % home.cols, w[2], GridLayout.FILL));
             lp.width = 0; lp.height = 0;
             grid.addView(widgetView(w, info), lp);
         }
@@ -504,10 +521,10 @@ public class LauncherActivity extends Activity {
         View a = f, b = f;
         boolean ok = true;
         if (s instanceof int[]) {
-            if (cell >= HomeStore.GRID) return; // widgets never go in the dock
+            if (cell >= home.grid) return; // widgets never go in the dock
             int[] w = (int[]) s; int to = widgetTarget(w, cell);
-            a = grid.getChildAt(to); b = grid.getChildAt(to + (w[3] - 1) * HomeStore.COLS + w[2] - 1); // cells are the grid's first children, in order
-            for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) { int[] o = home.widgetAt(to + r * HomeStore.COLS + c); ok &= o == null || o == w; }
+            a = grid.getChildAt(to); b = grid.getChildAt(to + (w[3] - 1) * home.cols + w[2] - 1); // cells are the grid's first children, in order
+            for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) { int[] o = home.widgetAt(to + r * home.cols + c); ok &= o == null || o == w; }
         }
         View p = (View) a.getParent();
         footprint.setBackground(Hud.frame(this, ok ? Hud.VIOLET : Hud.PINK, ok ? 0x338F86FF : 0x33FF2D8A));
@@ -518,20 +535,20 @@ public class LauncherActivity extends Activity {
 
     /** Top-left cell a dragged widget lands on, clamped so a drop near an edge snaps into the grid instead of failing. */
     private int widgetTarget(int[] w, int cell) {
-        int row = Math.max(0, Math.min(HomeStore.ROWS - w[3], cell / HomeStore.COLS - dragOffset / HomeStore.COLS));
-        int col = Math.max(0, Math.min(HomeStore.COLS - w[2], cell % HomeStore.COLS - dragOffset % HomeStore.COLS));
-        return row * HomeStore.COLS + col;
+        int row = Math.max(0, Math.min(home.rows - w[3], cell / home.cols - dragOffset / home.cols));
+        int col = Math.max(0, Math.min(home.cols - w[2], cell % home.cols - dragOffset % home.cols));
+        return row * home.cols + col;
     }
 
     /** Moves a dragged widget so the cell it was grabbed by lands on the drop cell; dropping it in place opens its menu. */
     private boolean dropWidget(int[] w, int cell) {
-        if (cell >= HomeStore.GRID) return false;
-        int to = widgetTarget(w, cell), row = to / HomeStore.COLS, col = to % HomeStore.COLS;
+        if (cell >= home.grid) return false;
+        int to = widgetTarget(w, cell), row = to / home.cols, col = to % home.cols;
         if (to == w[1]) { grid.post(() -> widgetMenu(w, widgets.getAppWidgetInfo(w[0]))); return false; }
         // icons under the new spot move to the nearest free cells; other widgets are never moved
         List<Integer> bumped = new ArrayList<>(), spots = new ArrayList<>();
-        for (int i = 0; i < HomeStore.GRID; i++) {
-            int r = i / HomeStore.COLS - row, c = i % HomeStore.COLS - col; int[] o = home.widgetAt(i);
+        for (int i = 0; i < home.grid; i++) {
+            int r = i / home.cols - row, c = i % home.cols - col; int[] o = home.widgetAt(i);
             boolean inside = r >= 0 && r < w[3] && c >= 0 && c < w[2];
             if (inside && o != null && o != w) { noRoom(); return false; }
             if (inside && !free(i)) bumped.add(i);
@@ -545,8 +562,8 @@ public class LauncherActivity extends Activity {
         }
         w[1] = to; cover(w); home.save(); return true;
     }
-    private static int dist(int a, int b) {
-        int r = a / HomeStore.COLS - b / HomeStore.COLS, c = a % HomeStore.COLS - b % HomeStore.COLS;
+    private int dist(int a, int b) {
+        int r = a / home.cols - b / home.cols, c = a % home.cols - b % home.cols;
         return r * r + c * c;
     }
     private void alreadyOnHome() { Toast.makeText(this, "Already on home", Toast.LENGTH_SHORT).show(); }
@@ -559,11 +576,11 @@ public class LauncherActivity extends Activity {
     }
 
     private boolean fits(int cell, int w, int h, int[] ignore) {
-        int row = cell / HomeStore.COLS, col = cell % HomeStore.COLS;
-        if (col + w > HomeStore.COLS || row + h > HomeStore.ROWS) return false;
+        int row = cell / home.cols, col = cell % home.cols;
+        if (col + w > home.cols || row + h > home.rows) return false;
         for (int r = row; r < row + h; r++)
             for (int c = col; c < col + w; c++) {
-                int i = r * HomeStore.COLS + c; int[] o = home.widgetAt(i);
+                int i = r * home.cols + c; int[] o = home.widgetAt(i);
                 if (!free(i) || (o != null && o != ignore)) return false;
             }
         return true;
@@ -599,19 +616,19 @@ public class LauncherActivity extends Activity {
 
     /** Default size in cells: the provider's target size, else enough cells for its minimum size. */
     private int[] cellSize(AppWidgetProviderInfo p) {
-        float cw = Math.max(1, grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight()) / (float) HomeStore.COLS;
-        float ch = Math.max(1, grid.getHeight() - grid.getPaddingTop() - grid.getPaddingBottom()) / (float) HomeStore.ROWS;
+        float cw = Math.max(1, grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight()) / (float) home.cols;
+        float ch = Math.max(1, grid.getHeight() - grid.getPaddingTop() - grid.getPaddingBottom()) / (float) home.rows;
         int w = p.targetCellWidth > 0 ? p.targetCellWidth : (int) Math.ceil(p.minWidth / cw);
         int h = p.targetCellHeight > 0 ? p.targetCellHeight : (int) Math.ceil(p.minHeight / ch);
-        return new int[] { Math.max(1, Math.min(w, HomeStore.COLS)), Math.max(1, Math.min(h, HomeStore.ROWS)) };
+        return new int[] { Math.max(1, Math.min(w, home.cols)), Math.max(1, Math.min(h, home.rows)) };
     }
 
     private void addWidget(AppWidgetProviderInfo p, int cell) {
         int[] s = cellSize(p);
         // nearest free spot to the pressed cell, so a wide widget pressed near the right edge still fits
-        int want = Math.min(cell / HomeStore.COLS, HomeStore.ROWS - s[1]) * HomeStore.COLS + Math.min(cell % HomeStore.COLS, HomeStore.COLS - s[0]);
+        int want = Math.min(cell / home.cols, home.rows - s[1]) * home.cols + Math.min(cell % home.cols, home.cols - s[0]);
         int at = -1;
-        for (int i = 0; i < HomeStore.GRID; i++) if (fits(i, s[0], s[1], null) && (at < 0 || dist(i, want) < dist(at, want))) at = i;
+        for (int i = 0; i < home.grid; i++) if (fits(i, s[0], s[1], null) && (at < 0 || dist(i, want) < dist(at, want))) at = i;
         if (at < 0) { Toast.makeText(this, "No room for a " + s[0] + "x" + s[1] + " widget", Toast.LENGTH_SHORT).show(); return; }
         int id = host.allocateAppWidgetId();
         pending = new int[] { id, at, s[0], s[1] };
@@ -650,7 +667,7 @@ public class LauncherActivity extends Activity {
 
     /** Drops hidden missing-app keys under a widget, so a reinstalled app never ends up stuck beneath it. */
     private void cover(int[] w) {
-        for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) home.cells[w[1] + r * HomeStore.COLS + c] = null;
+        for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) home.cells[w[1] + r * home.cols + c] = null;
     }
 
     private View widgetView(int[] w, AppWidgetProviderInfo info) {
@@ -660,7 +677,7 @@ public class LauncherActivity extends Activity {
             boolean longPressed; float x, y;
             final Runnable press = () -> { // long press picks the widget up; dropping it in place opens its menu
                 longPressed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                dragOffset = Math.min(w[3] - 1, (int) (y * w[3] / getHeight())) * HomeStore.COLS + Math.min(w[2] - 1, (int) (x * w[2] / getWidth()));
+                dragOffset = Math.min(w[3] - 1, (int) (y * w[3] / getHeight())) * home.cols + Math.min(w[2] - 1, (int) (x * w[2] / getWidth()));
                 startDragAndDrop(ClipData.newPlainText("widget", String.valueOf(w[0])), new View.DragShadowBuilder(this) {
                     @Override public void onProvideShadowMetrics(Point size, Point touch) { // shadow stays where it was grabbed, matching dragOffset
                         super.onProvideShadowMetrics(size, touch); touch.set((int) x, (int) y);
@@ -691,8 +708,8 @@ public class LauncherActivity extends Activity {
         if (info == null) return; // provider uninstalled during the drag; the rebuild drops the widget
         boolean hz = (info.resizeMode & AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0, vt = (info.resizeMode & AppWidgetProviderInfo.RESIZE_VERTICAL) != 0;
         List<int[]> sizes = new ArrayList<>();
-        for (int h = 1; h <= HomeStore.ROWS; h++)
-            for (int c = 1; c <= HomeStore.COLS; c++)
+        for (int h = 1; h <= home.rows; h++)
+            for (int c = 1; c <= home.cols; c++)
                 if ((hz || c == w[2]) && (vt || h == w[3]) && (c != w[2] || h != w[3]) && fits(w[1], c, h, w)) sizes.add(new int[] { c, h });
         int first = HudWidget.kind(this, w[0]) >= 0 ? 2 : 1; // HUD widgets get Style after Remove
         String[] items = new String[sizes.size() + first];
@@ -745,7 +762,7 @@ public class LauncherActivity extends Activity {
 
     private void addToHome(AppRepo.App a) {
         if (home.has(a.key)) { alreadyOnHome(); return; }
-        for (int i = 0; i < HomeStore.GRID; i++)
+        for (int i = 0; i < home.grid; i++)
             if (free(i) && home.widgetAt(i) == null) {
                 home.cells[i] = a.key; home.save(); buildGrid();
                 Toast.makeText(this, "Added to home", Toast.LENGTH_SHORT).show();
@@ -769,11 +786,11 @@ public class LauncherActivity extends Activity {
             }
             return false;
         });
-        l.addView(new ImageView(this), new LinearLayout.LayoutParams(dp(56), dp(56)));
+        l.addView(new ImageView(this), new LinearLayout.LayoutParams(dp(icon), dp(icon)));
         TextView t = new TextView(this);
         t.setTextColor(Color.WHITE); t.setTextSize(11); t.setLetterSpacing(-0.05f); t.setShadowLayer(4, 0, 1, 0xFF0D0E14); // the mono font runs wide; this keeps a gap between neighbours
         t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END); t.setGravity(Gravity.CENTER);
-        l.addView(t, new LinearLayout.LayoutParams(dp(72), -2));
+        l.addView(t, new LinearLayout.LayoutParams(dp(labelDp), -2));
         return l;
     }
     private void bind(View v, AppRepo.App a) {
