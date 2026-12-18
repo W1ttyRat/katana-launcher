@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw
 
 S, INSET, R, RIM = 192, 4, 48, 2  # size, tile inset, corner radius, hairline width (must match IconRenderer)
-RIM_ALPHA = 115  # white hairline at 45%, matches IconRenderer.HAIRLINE
+RIM_ALPHA = 115  # white hairline at 45%
 BOX = (INSET, INSET, S - 1 - INSET, S - 1 - INSET)
 
 
