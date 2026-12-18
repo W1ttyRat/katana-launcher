@@ -18,7 +18,7 @@ final class Backup {
         HomeStore h = new HomeStore(c);
         Map<String, ?> hp = c.getSharedPreferences("home", 0).getAll();
         // a grid picked in Settings waits for the launcher to apply it; if it can't fit, resize changes nothing, like there
-        if (hp.containsKey(SettingsActivity.COLS) && hp.containsKey(SettingsActivity.ROWS)) h.resize((Integer) hp.get(SettingsActivity.COLS), (Integer) hp.get(SettingsActivity.ROWS));
+        if (hp.containsKey(SettingsActivity.COLS) && hp.containsKey(SettingsActivity.ROWS)) h.resize((Integer) hp.get(SettingsActivity.COLS), (Integer) hp.get(SettingsActivity.ROWS), AppRepo.installed(c));
         JSONObject home = h.toJson();
         JSONArray ws = home.getJSONArray("widgets");
         for (int i = 0; i < ws.length(); i++) { // the provider tells on restore whether an id still means the same widget

@@ -1,9 +1,7 @@
 // Cyber HUD readout widgets for the home grid (time and date, battery, weather, next alarm or event); each keeps its own text size, alignment, fields and accent.
 package com.local.katana;
 import android.Manifest;
-import android.app.Activity;
 import android.app.AlarmManager;
-import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.appwidget.AppWidgetProviderInfo;
@@ -18,6 +16,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.net.Uri;
 import android.os.BatteryManager;
+import android.os.Bundle;
 import android.provider.CalendarContract.Instances;
 import android.text.format.DateUtils;
 import android.util.TypedValue;
@@ -41,6 +40,7 @@ public class HudWidget extends AppWidgetProvider {
         for (int id : ids) update(c, m, id);
         if (this instanceof Weather) WeatherJob.schedule(c);
     }
+    @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { update(c, m, id); } // text is fitted to the width
     @Override public void onDeleted(Context c, int[] ids) {
         SharedPreferences.Editor e = prefs(c).edit();
         for (int id : ids) for (String k : KEYS) e.remove(id + k);
@@ -66,12 +66,10 @@ public class HudWidget extends AppWidgetProvider {
         int k = kind(c, id);
         if (k < 0) return;
         SharedPreferences p = prefs(c);
-        int sp = SP[p.getInt(id + "size", 1)], f = p.getInt(id + "fields", ~0), accent = COLORS[p.getInt(id + "accent", 0)];
+        int size = SP[p.getInt(id + "size", 1)], f = p.getInt(id + "fields", ~0), accent = COLORS[p.getInt(id + "accent", 0)];
         boolean f0 = (f & 1) != 0, f1 = (f & 2) != 0, f2 = (f & 4) != 0;
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_hud);
         v.setInt(R.id.hud_root, "setGravity", GRAVITY[p.getInt(id + "align", 0)] | Gravity.CENTER_VERTICAL);
-        for (int t : new int[] { R.id.hud_time, R.id.hud_main }) v.setTextViewTextSize(t, TypedValue.COMPLEX_UNIT_SP, sp);
-        for (int t : new int[] { R.id.hud_date, R.id.hud_sub }) { v.setTextViewTextSize(t, TypedValue.COMPLEX_UNIT_SP, sp * 0.4f); v.setTextColor(t, accent); }
         String main = null, sub = null;
         if (k == TIME) {
             show(v, R.id.hud_time, f0); show(v, R.id.hud_date, f1);
@@ -88,21 +86,27 @@ public class HudWidget extends AppWidgetProvider {
             if (f2) sub = charging ? "CHARGING" : "BATTERY";
         } else if (k == WEATHER) {
             SharedPreferences w = c.getSharedPreferences("w", 0);
-            if (f0) {
-                main = temperature(w);
-                // shortcut: sized so "-10°C" fits the default 2x1 at Large, also when the widget is wider; use the widget's real width if that looks small
-                v.setTextViewTextSize(R.id.hud_main, TypedValue.COMPLEX_UNIT_SP, Math.min(sp, 4f * SP[2] / main.length()));
-            }
+            if (f0) main = temperature(w);
             if (f1) sub = condition(w.getInt("c", -1));
         } else {
             String[] n = next(c, f0, f1);
             main = n[0]; sub = n[1];
         }
+        float sp = fit(size, k == TIME ? 5 : main == null ? 0 : main.length(), // "00:00"
+                m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), c.getResources().getConfiguration().fontScale);
+        for (int t : new int[] { R.id.hud_time, R.id.hud_main }) v.setTextViewTextSize(t, TypedValue.COMPLEX_UNIT_SP, sp);
+        for (int t : new int[] { R.id.hud_date, R.id.hud_sub }) { v.setTextViewTextSize(t, TypedValue.COMPLEX_UNIT_SP, sp * 0.4f); v.setTextColor(t, accent); }
         // the font leaves blank space above and below capitals; at Large that pushed the second line out of a one-row widget
-        float tight = sp == SP[2] && main != null && sub != null ? -0.3f * sp : 0;
+        float tight = size == SP[2] && main != null && sub != null ? -0.3f * sp : 0;
         for (int t : new int[] { R.id.hud_main, R.id.hud_sub }) v.setViewLayoutMargin(t, RemoteViews.MARGIN_TOP, tight, TypedValue.COMPLEX_UNIT_SP);
         text(v, R.id.hud_main, main); text(v, R.id.hud_sub, sub);
         m.updateAppWidget(id, v);
+    }
+
+    /** Text size, at most sp, at which a line of this many letters fits a widget this wide; a cut-off "100%" would read as 10. Width 0 is not known yet. */
+    static float fit(float sp, int letters, int widthDp, float fontScale) {
+        if (widthDp <= 0 || letters == 0) return sp;
+        return Math.min(sp, Math.max(6, (widthDp - 24) / (0.62f * letters * fontScale))); // 24dp side padding; Space Mono letters are 0.612 em wide
     }
 
     private static void show(RemoteViews v, int id, boolean on) { v.setViewVisibility(id, on ? View.VISIBLE : View.GONE); }
@@ -171,16 +175,16 @@ public class HudWidget extends AppWidgetProvider {
     }
 
     /** Style menu for a HUD widget, opened from its long-press menu. */
-    static void style(Activity a, int id) {
+    static void style(LauncherActivity a, int id) {
         int k = kind(a, id);
         if (k < 0) return;
         SharedPreferences p = prefs(a);
         String[] items = { "Text size: " + SIZES[p.getInt(id + "size", 1)], "Align: " + ALIGNS[p.getInt(id + "align", 0)], "Fields", "Accent: " + ACCENTS[p.getInt(id + "accent", 0)] };
-        show(a, Hud.dialog(a).setTitle("Style").setItems(items, (d, i) -> {
+        a.show(Hud.dialog(a).setTitle("Style").setItems(items, (d, i) -> {
             if (i == 2) { fields(a, id, k); return; }
             String key = KEYS[i];
             String[] opts = i == 0 ? SIZES : i == 1 ? ALIGNS : ACCENTS;
-            show(a, Hud.dialog(a).setTitle(items[i].split(":")[0]).setSingleChoiceItems(opts, p.getInt(id + key, i == 0 ? 1 : 0), (d2, j) -> {
+            a.show(Hud.dialog(a).setTitle(items[i].split(":")[0]).setSingleChoiceItems(opts, p.getInt(id + key, i == 0 ? 1 : 0), (d2, j) -> {
                 p.edit().putInt(id + key, j).apply();
                 update(a, AppWidgetManager.getInstance(a), id);
                 d2.dismiss();
@@ -188,13 +192,13 @@ public class HudWidget extends AppWidgetProvider {
         }));
     }
 
-    private static void fields(Activity a, int id, int k) {
+    private static void fields(LauncherActivity a, int id, int k) {
         SharedPreferences p = prefs(a);
         String[] names = FIELDS[k];
         boolean[] on = new boolean[names.length];
         int f = p.getInt(id + "fields", ~0);
         for (int i = 0; i < on.length; i++) on[i] = (f & 1 << i) != 0;
-        show(a, Hud.dialog(a).setTitle("Fields").setMultiChoiceItems(names, on, (d, i, checked) -> on[i] = checked)
+        a.show(Hud.dialog(a).setTitle("Fields").setMultiChoiceItems(names, on, (d, i, checked) -> on[i] = checked)
                 .setPositiveButton("OK", (d, w) -> {
                     int bits = 0;
                     for (int i = 0; i < on.length; i++) if (on[i]) bits |= 1 << i;
@@ -204,10 +208,5 @@ public class HudWidget extends AppWidgetProvider {
                     if (k == NEXT && on[1] && a.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED)
                         a.requestPermissions(new String[] { Manifest.permission.READ_CALENDAR }, 3);
                 }));
-    }
-
-    private static void show(Activity a, AlertDialog.Builder b) {
-        AlertDialog d = Hud.show(b);
-        if (Slash.on(a, Slash.MENU)) Slash.play(d.getWindow().getDecorView(), Slash.ms(a), true, null);
     }
 }

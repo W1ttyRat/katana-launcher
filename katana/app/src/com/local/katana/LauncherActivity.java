@@ -91,7 +91,9 @@ public class LauncherActivity extends Activity {
     private BaseAdapter drawerAdapter;
     private GestureDetector gestures;
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
-    private boolean rebuildPosted;
+    private AlertDialog dialog; // last one opened, see show
+    private boolean dragging;
+    private float dragX, dragY; // where the drag started on desk
     private int dragOffset; // cell grabbed within the dragged widget, as row * cols + col
     // keeps HUD widgets live: battery broadcasts come often (voltage, temperature), so only level, plug or status changes redraw
     private final BroadcastReceiver hudLive = new BroadcastReceiver() {
@@ -124,14 +126,26 @@ public class LauncherActivity extends Activity {
             for (int[] w : home.widgets) used |= w[0] == id;
             if (!used) host.deleteAppWidgetId(id);
         }
-        repo = new AppRepo(this, () -> { icons.clear(); filter(); buildGrid(); });
+        repo = new AppRepo(this, () -> { icons.clear(); filter(); buildGrid(); if (folderKey != null) fillFolder(); });
         Dots.onChange = dotsChanged;
         IntentFilter live = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         live.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
         registerReceiver(hudLive, live);
 
         FrameLayout root = new FrameLayout(this);
-        desk = new FrameLayout(this); // home content, kept between the system bars
+        desk = new FrameLayout(this) { // home content, kept between the system bars
+            @Override public boolean dispatchDragEvent(DragEvent e) {
+                int a = e.getAction();
+                if (a == DragEvent.ACTION_DRAG_STARTED) { dragging = true; dragX = e.getX(); dragY = e.getY(); }
+                else if (a == DragEvent.ACTION_DRAG_LOCATION && !(e.getLocalState() instanceof String)) showRemove(e.getX(), e.getY());
+                boolean r = super.dispatchDragEvent(e);
+                if (a == DragEvent.ACTION_DRAG_ENDED) {
+                    dragging = false; hold(-1);
+                    pager.post(() -> { remove.setVisibility(View.GONE); footprint.setVisibility(View.GONE); pager.setScaleY(1); buildGrid(); }); // after the current dispatch
+                }
+                return r;
+            }
+        };
         root.addView(desk, new FrameLayout.LayoutParams(-1, -1));
         int pad = dp(8);
         pager = new Pager(this, () -> pageDots.invalidate());
@@ -226,7 +240,7 @@ public class LauncherActivity extends Activity {
         rl.setMargins(0, dp(24), 0, dp(12));
         body.addView(rail, rl);
 
-        search = searchBox("Search", EditorInfo.IME_ACTION_GO, () -> { filter(); list.setSelection(0); });
+        search = searchBox("Search", EditorInfo.IME_ACTION_GO, () -> { filter(); list.setAdapter(drawerAdapter); }); // back to the top; setSelection loses to the position GridView restores after a data change
         search.setOnEditorActionListener((v, id, e) -> { // enter launches the first match
             if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true; // hardware enter sends down and up
             if (!shown.isEmpty()) { repo.launch(shown.get(0), v); showDrawer(false); }
@@ -265,6 +279,7 @@ public class LauncherActivity extends Activity {
 
         folderName = new EditText(this); // tap the name to rename; saved when the folder closes
         folderName.setSingleLine(); folderName.setTextColor(Color.WHITE); folderName.setTextSize(18);
+        folderName.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(HomeStore.MAX_NAME) });
         folderName.setGravity(Gravity.CENTER); folderName.setBackground(null); folderName.setImeOptions(EditorInfo.IME_ACTION_DONE);
         folderName.setOnEditorActionListener((v, id, e) -> { hideKeyboard(v); v.clearFocus(); return true; });
         folderGrid = new GridLayout(this);
@@ -274,7 +289,9 @@ public class LauncherActivity extends Activity {
         panel.setBackgroundResource(R.drawable.bg_card); panel.setPadding(dp(12), dp(8), dp(12), dp(16));
         panel.setClickable(true); // taps inside the panel do not close it
         panel.addView(folderName, new LinearLayout.LayoutParams(-1, -2));
-        panel.addView(folderGrid, new LinearLayout.LayoutParams(-2, -2)); // shortcut: no scrolling, fine up to ~28 apps; add a ScrollView if folders grow past that
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(folderGrid, new FrameLayout.LayoutParams(-2, -2));
+        panel.addView(scroll, new LinearLayout.LayoutParams(-2, -2));
         folder = new FrameLayout(this);
         folder.setBackgroundColor(0xB30D0E14);
         folder.setVisibility(View.GONE);
@@ -318,6 +335,7 @@ public class LauncherActivity extends Activity {
         super.onNewIntent(i);
         if (hasWindowFocus() && !drawerOpen && folderKey == null) pager.go(0); // Home pressed on the home screen; coming back from an app keeps the page
         closeFolder(); showDrawer(false);
+        if (dialog != null) dialog.dismiss();
     }
     @Override protected void onStart() {
         super.onStart(); host.startListening();
@@ -326,7 +344,7 @@ public class LauncherActivity extends Activity {
         // SettingsActivity asked for a new grid: move this copy of home (the only writer), then rebuild everything for the new grid or icon size
         int nc = hp.getInt(SettingsActivity.COLS, home.cols), nr = hp.getInt(SettingsActivity.ROWS, home.rows);
         if (nc != home.cols || nr != home.rows) {
-            if (home.resize(nc, nr)) home.save(); else Toast.makeText(this, "Not enough room on the home screen for that grid", Toast.LENGTH_SHORT).show();
+            if (home.resize(nc, nr, repo.byKey.keySet())) home.save(); else Toast.makeText(this, "Not enough room on the home screen for that grid", Toast.LENGTH_SHORT).show();
             hp.edit().remove(SettingsActivity.COLS).remove(SettingsActivity.ROWS).apply();
             recreate(); return;
         }
@@ -351,7 +369,7 @@ public class LauncherActivity extends Activity {
         blur(show);
         desk.animate().alpha(show ? 0 : 1).setDuration(200);
         if (show) {
-            search.setText(""); list.setSelection(0);
+            search.setText(""); // also scrolls to the top
             drawer.setVisibility(View.VISIBLE);
             if (Slash.on(this, Slash.LIST)) {
                 drawer.animate().cancel(); drawer.setAlpha(1); drawer.setTranslationY(0); // a cancelled close leaves the list faded and low
@@ -377,6 +395,14 @@ public class LauncherActivity extends Activity {
     /** Slash for a menu or dialog: clip wipes in a dialog window; a popup menu only gets the blade over its icon. */
     private void slashMenu(View v, boolean clip) { if (Slash.on(this, Slash.MENU)) Slash.play(v, Slash.ms(this), clip, null); }
 
+    /** Shows a home screen dialog in place of the one before: two fingers can long-press two spots at once. */
+    AlertDialog show(AlertDialog.Builder b) {
+        if (dialog != null) dialog.dismiss();
+        dialog = Hud.show(b);
+        slashMenu(dialog.getWindow().getDecorView(), true);
+        return dialog;
+    }
+
     private void blur(boolean on) {
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         lp.setBlurBehindRadius(on ? dp(24) : 1); getWindow().setAttributes(lp); // no-op where the device has cross-window blur off
@@ -390,8 +416,18 @@ public class LauncherActivity extends Activity {
         if (f == null) return;
         folderKey = key;
         folderName.setText(f.name); folderName.clearFocus();
+        fillFolder();
+        ((View) folderGrid.getParent()).scrollTo(0, 0);
+        blur(true);
+        folder.setVisibility(View.VISIBLE); folder.setAlpha(0);
+        folder.animate().alpha(1).setDuration(150);
+    }
+
+    /** Shows the installed apps of the open folder. */
+    private void fillFolder() {
+        String key = folderKey;
         folderGrid.removeAllViews();
-        for (String k : f.apps) {
+        for (String k : home.folders.get(key).apps) {
             AppRepo.App a = repo.byKey.get(k);
             if (a == null) continue; // uninstalled: kept in case it comes back
             View v = item(); bind(v, a);
@@ -402,9 +438,6 @@ public class LauncherActivity extends Activity {
             lp.setMargins(0, dp(6), 0, dp(6));
             folderGrid.addView(v, lp);
         }
-        blur(true);
-        folder.setVisibility(View.VISIBLE); folder.setAlpha(0);
-        folder.animate().alpha(1).setDuration(150);
     }
 
     /** Hides the popup at once (a drag may be starting) and saves a changed name. */
@@ -493,8 +526,8 @@ public class LauncherActivity extends Activity {
     }
 
     /** Lowercase without accents, so "ecran" finds "Écran" and É files under E on the rail. */
-    private static String fold(String s) {
-        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
+    static String fold(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).replace('\u0131', 'i'); // the phone's language may not turn I into i, like Turkish, where a typed dotless i must still match I
     }
 
     /** First shown app under rail letter k, else the first under a later letter. Exact match first: some locales sort Z before T. */
@@ -510,11 +543,14 @@ public class LauncherActivity extends Activity {
     }
 
     private void buildGrid() {
+        if (dragging) return; // new cells would miss the drop; the end of the drag rebuilds
+        for (int[] w : new ArrayList<>(home.widgets)) // before the cells, which stay inert under a widget
+            if (widgets.getAppWidgetInfo(w[0]) == null) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); home.save(); } // provider uninstalled
         pager.pages.removeAllViews(); dock.removeAllViews();
         for (int p = 0; p < home.pages; p++) {
             GridLayout g = new GridLayout(this);
             g.setColumnCount(home.cols); g.setRowCount(home.rows);
-            g.setPadding(dp(8), dp(8), dp(8), 0); // the Remove bar overlays the top row while dragging; drops on the rest of that row still land
+            g.setPadding(dp(8), dp(8), dp(8), 0);
             g.setOnDragListener((v, e) -> { // the margin around the cells: takes no drops, but holding a drag there turns the page
                 if (e.getAction() == DragEvent.ACTION_DRAG_LOCATION) hold(e.getX()); else hold(-1);
                 return e.getAction() != DragEvent.ACTION_DROP;
@@ -537,13 +573,11 @@ public class LauncherActivity extends Activity {
             dock.addView(f, new LinearLayout.LayoutParams(0, -1, 1f));
             fillCell(f, i, true);
         }
-        for (int[] w : new ArrayList<>(home.widgets)) {
-            AppWidgetProviderInfo info = widgets.getAppWidgetInfo(w[0]);
-            if (info == null) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); home.save(); continue; } // provider uninstalled
+        for (int[] w : home.widgets) {
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
                     GridLayout.spec(w[1] / home.cols % home.rows, w[3], GridLayout.FILL), GridLayout.spec(w[1] % home.cols, w[2], GridLayout.FILL));
             lp.width = 0; lp.height = 0;
-            page(w[1]).addView(widgetView(w, info), lp);
+            page(w[1]).addView(widgetView(w, widgets.getAppWidgetInfo(w[0])), lp);
         }
     }
 
@@ -568,11 +602,11 @@ public class LauncherActivity extends Activity {
         if (fo != null) {
             v = folderIcon(fo);
             v.setOnClickListener(x -> openFolder(key));
-            v.setOnLongClickListener(x -> { drag(x, cell); x.setVisibility(View.INVISIBLE); return true; }); // move, or drop on Remove
+            v.setOnLongClickListener(x -> { dragIcon(x, cell); return true; }); // move, or drop on Remove
         } else if (a != null) {
             v = item(); bind(v, a);
             v.setOnClickListener(x -> launch(a, x, null));
-            v.setOnLongClickListener(x -> { appMenu(x, a, () -> home.clear(cell), () -> { drag(x, cell); x.setVisibility(View.INVISIBLE); }); return true; });
+            v.setOnLongClickListener(x -> { appMenu(x, a, () -> home.clear(cell), () -> dragIcon(x, cell)); return true; });
         }
         if (v != null) {
             if (inDock) ((LinearLayout) v).getChildAt(1).setVisibility(View.GONE);
@@ -582,10 +616,21 @@ public class LauncherActivity extends Activity {
         if (!inDock) f.setOnLongClickListener(x -> { homeMenu(cell); return true; }); // long-press empty space
     }
 
+    /**
+     * Shows the Remove bar and squeezes the grid below it, so it covers no cell. Waits until the drag has clearly moved, since a widget
+     * dropped in place opens its menu, and until it is below the bar, so the bar never appears under the finger.
+     */
+    private void showRemove(float x, float y) {
+        int bar = dp(72);
+        if (remove.getVisibility() == View.VISIBLE || Math.hypot(x - dragX, y - dragY) < dp(24) || y < desk.getPaddingTop() + bar) return;
+        remove.setVisibility(View.VISIBLE);
+        pager.setPivotY(pager.getHeight()); pager.setScaleY(1 - (float) bar / pager.getHeight());
+    }
+
     private boolean onCellDrag(View f, int cell, DragEvent e) {
         Object s = e.getLocalState();
         switch (e.getAction()) {
-            case DragEvent.ACTION_DRAG_STARTED: if (!(s instanceof String)) remove.setVisibility(View.VISIBLE); return true;
+            case DragEvent.ACTION_DRAG_STARTED: return true;
             case DragEvent.ACTION_DRAG_ENTERED: showFootprint(f, cell, s); return true;
             case DragEvent.ACTION_DRAG_LOCATION: if (cell < home.grid) hold(f.getLeft() + e.getX()); return true;
             case DragEvent.ACTION_DRAG_EXITED: hold(-1); footprint.setVisibility(View.GONE); return true;
@@ -608,14 +653,6 @@ public class LauncherActivity extends Activity {
                 } else if (free(cell)) home.cells[cell] = in;
                 else return false; // cell taken, new shortcut is not placed
                 home.save(); return true;
-            case DragEvent.ACTION_DRAG_ENDED:
-                // every cell gets this; rebuild once, after the current dispatch
-                hold(-1);
-                if (!rebuildPosted) {
-                    rebuildPosted = true;
-                    pager.post(() -> { rebuildPosted = false; remove.setVisibility(View.GONE); footprint.setVisibility(View.GONE); buildGrid(); });
-                }
-                return true;
         }
         return true;
     }
@@ -632,8 +669,8 @@ public class LauncherActivity extends Activity {
         }
         View p = cell < home.grid ? pager : dock; // the page under the finger fills the pager
         footprint.setBackground(Hud.frame(this, ok ? Hud.VIOLET : Hud.PINK, ok ? 0x338F86FF : 0x33FF2D8A));
-        footprint.setX(p.getX() + a.getLeft()); footprint.setY(p.getY() + a.getTop());
-        footprint.getLayoutParams().width = b.getRight() - a.getLeft(); footprint.getLayoutParams().height = b.getBottom() - a.getTop();
+        footprint.setX(p.getX() + a.getLeft()); footprint.setY(p.getY() + p.getPivotY() * (1 - p.getScaleY()) + a.getTop() * p.getScaleY()); // the grid is squeezed while the Remove bar shows
+        footprint.getLayoutParams().width = b.getRight() - a.getLeft(); footprint.getLayoutParams().height = Math.round((b.getBottom() - a.getTop()) * p.getScaleY());
         footprint.requestLayout(); footprint.setVisibility(View.VISIBLE);
     }
 
@@ -691,14 +728,13 @@ public class LauncherActivity extends Activity {
     }
 
     private void homeMenu(int cell) {
-        slashMenu(Hud.show(Hud.dialog(this)
+        show(Hud.dialog(this)
                 .setItems(home.pages > 1 ? new String[] { "Add widget", "Settings", "Add page", "Remove this page" } : new String[] { "Add widget", "Settings", "Add page" }, (d, w) -> {
                     if (w == 0) pickWidget(cell);
                     else if (w == 1) startActivity(new Intent(this, SettingsActivity.class));
                     else if (w == 2) addPage();
                     else removePage(cell / home.pageCells());
-                })
-                ).getWindow().getDecorView(), true);
+                }));
     }
 
     private void addPage() {
@@ -708,6 +744,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void removePage(int page) {
+        if (home.pages == 1 || page >= home.pages) return; // a fast second tap: the page is gone already
         for (int i = page * home.pageCells(); i < (page + 1) * home.pageCells(); i++)
             if (!free(i) || home.widgetAt(i) != null) { Toast.makeText(this, "Move or remove everything on this page first", Toast.LENGTH_SHORT).show(); return; }
         home.removePage(page); home.save(); buildGrid();
@@ -748,24 +785,22 @@ public class LauncherActivity extends Activity {
             }
         };
         EditText[] find = new EditText[1];
-        AlertDialog[] dialog = new AlertDialog[1];
         find[0] = searchBox("Search widgets", EditorInfo.IME_ACTION_DONE, () -> {
             String q = fold(find[0].getText().toString().trim());
             rows.setNotifyOnChange(false); rows.clear();
             for (int i : order) if (fold(names[i]).contains(q)) rows.add(i); // names hold the app name too
             rows.notifyDataSetChanged();
-            dialog[0].getListView().setSelection(0);
+            dialog.getListView().setSelection(0);
         });
         FrameLayout box = new FrameLayout(this);
         box.setPadding(dp(16), dp(16), dp(16), dp(8));
         box.addView(find[0], new FrameLayout.LayoutParams(-1, dp(52)));
         // in the title, because a long list pushes a view set with setView off the dialog
-        dialog[0] = Hud.show(b.setCustomTitle(box).setAdapter(rows, (d, i) -> addWidget(ps.get(rows.getItem(i)), cell)));
-        android.view.Window w = dialog[0].getWindow();
+        show(b.setCustomTitle(box).setAdapter(rows, (d, i) -> addWidget(ps.get(rows.getItem(i)), cell)));
+        android.view.Window w = dialog.getWindow();
         w.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM); // AlertDialog blocks the keyboard unless setView has a text field
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         w.setGravity(Gravity.TOP); // search stays put while the list shrinks
-        slashMenu(w.getDecorView(), true);
     }
 
     /** Default size in cells: the provider's target size, else enough cells for its minimum size. */
@@ -834,13 +869,13 @@ public class LauncherActivity extends Activity {
             boolean longPressed; float x, y;
             final Runnable press = () -> { // long press picks the widget up; dropping it in place opens its menu
                 longPressed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                dragOffset = Math.min(w[3] - 1, (int) (y * w[3] / getHeight())) * home.cols + Math.min(w[2] - 1, (int) (x * w[2] / getWidth()));
-                startDragAndDrop(ClipData.newPlainText("widget", String.valueOf(w[0])), new View.DragShadowBuilder(this) {
+                int grabbed = Math.min(w[3] - 1, (int) (y * w[3] / getHeight())) * home.cols + Math.min(w[2] - 1, (int) (x * w[2] / getWidth()));
+                boolean started = startDragAndDrop(ClipData.newPlainText("widget", String.valueOf(w[0])), new View.DragShadowBuilder(this) {
                     @Override public void onProvideShadowMetrics(Point size, Point touch) { // shadow stays where it was grabbed, matching dragOffset
                         super.onProvideShadowMetrics(size, touch); touch.set((int) x, (int) y);
                     }
                 }, w, 0);
-                setVisibility(View.INVISIBLE);
+                if (started) { dragOffset = grabbed; setVisibility(View.INVISIBLE); } // fails while another finger drags; only the end of a drag shows it again
             };
             @Override public boolean onInterceptTouchEvent(MotionEvent e) { track(e); return longPressed; } // after a long press the widget gets CANCEL, not a click
             @Override public boolean onTouchEvent(MotionEvent e) { track(e); return true; } // keeps the stream when no widget child takes the touch
@@ -873,14 +908,14 @@ public class LauncherActivity extends Activity {
         items[0] = "Remove";
         if (first == 2) items[1] = "Style";
         for (int i = 0; i < sizes.size(); i++) items[i + first] = "Resize to " + sizes.get(i)[0] + "x" + sizes.get(i)[1];
-        slashMenu(Hud.show(Hud.dialog(this)
+        show(Hud.dialog(this)
                 .setTitle(info.loadLabel(getPackageManager()) + " (" + w[2] + "x" + w[3] + ")")
                 .setItems(items, (d, i) -> {
                     if (i == 0) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); }
                     else if (i < first) { HudWidget.style(this, w[0]); return; }
                     else { w[2] = sizes.get(i - first)[0]; w[3] = sizes.get(i - first)[1]; cover(w); }
                     home.save(); buildGrid();
-                })).getWindow().getDecorView(), true);
+                }));
     }
 
     // ---- app menu ----
@@ -937,9 +972,12 @@ public class LauncherActivity extends Activity {
         Toast.makeText(this, home.pages > 1 ? "Added to home, page " + (page + 1) : "Added to home", Toast.LENGTH_SHORT).show();
     }
 
-    private void drag(View v, Object state) {
-        v.startDragAndDrop(ClipData.newPlainText("app", String.valueOf(state)), new View.DragShadowBuilder(v), state, 0);
+    private boolean drag(View v, Object state) {
+        return v.startDragAndDrop(ClipData.newPlainText("app", String.valueOf(state)), new View.DragShadowBuilder(v), state, 0);
     }
+
+    /** Drags an icon off its cell, which looks empty meanwhile. */
+    private void dragIcon(View v, int cell) { if (drag(v, cell)) v.setVisibility(View.INVISIBLE); }
 
     private View item() {
         LinearLayout l = new LinearLayout(this);
