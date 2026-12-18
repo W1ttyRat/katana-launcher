@@ -96,6 +96,8 @@ adb shell settings put system accelerometer_rotation 1
 - Swipe between pages, also starting on an icon or widget. Expect the page to follow the finger and settle; a vertical swipe still opens the app list.
 - Drag an icon, then a widget, to the side of the screen and hold. Expect the page to turn and the drop to land there.
 - "Remove this page" on a page with something on it: expect a message and no change. On an empty page: expect it gone.
+- Long-press a widget in the top row and let go: expect its menu, not a removal. Drag an app onto a top-row icon: expect the grid to squeeze below the Remove bar and a new folder.
+- Long-press two empty cells with two fingers: expect one menu. Press Home: expect it closed.
 - Press Home on page 2: expect page 1. Open an app from page 2 and return: expect page 2.
 
 ## 11. App list extras
@@ -103,6 +105,7 @@ adb shell settings put system accelerometer_rotation 1
 - Open a few apps. Expect them in the top row of the app list, newest first; the row goes away while searching.
 - Long-press and swipe sideways on an empty spot in the recent row. Expect nothing to happen, also on the home screen behind it.
 - Search "ma". Expect Maps before Gmail, and Enter to open the first result.
+- Scroll the app list down, go back, open it again. Expect it at the top.
 - Long-press an app, "Hide from app list". Expect it gone from the list, recent row and search, but kept on home. Settings > Hidden apps brings it back.
 
 ## 12. Notification dots
@@ -113,6 +116,7 @@ adb shell settings put system accelerometer_rotation 1
 
 - Export the layout, change the home screen, import the file. Expect the old layout, folders, settings and the widgets that are still placed.
 - Import some other file. Expect "Import failed, nothing was changed".
+- Open a folder with more apps than fit the screen. Expect it to scroll.
 
 ## Results
 

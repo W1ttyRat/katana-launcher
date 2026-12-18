@@ -92,7 +92,8 @@ public class LauncherActivity extends Activity {
     private GestureDetector gestures;
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
     private AlertDialog dialog; // last one opened, see show
-    private boolean rebuildPosted;
+    private boolean dragging;
+    private float dragX, dragY; // where the drag started on desk
     private int dragOffset; // cell grabbed within the dragged widget, as row * cols + col
     // keeps HUD widgets live: battery broadcasts come often (voltage, temperature), so only level, plug or status changes redraw
     private final BroadcastReceiver hudLive = new BroadcastReceiver() {
@@ -132,7 +133,19 @@ public class LauncherActivity extends Activity {
         registerReceiver(hudLive, live);
 
         FrameLayout root = new FrameLayout(this);
-        desk = new FrameLayout(this); // home content, kept between the system bars
+        desk = new FrameLayout(this) { // home content, kept between the system bars
+            @Override public boolean dispatchDragEvent(DragEvent e) {
+                int a = e.getAction();
+                if (a == DragEvent.ACTION_DRAG_STARTED) { dragging = true; dragX = e.getX(); dragY = e.getY(); }
+                else if (a == DragEvent.ACTION_DRAG_LOCATION && !(e.getLocalState() instanceof String)) showRemove(e.getX(), e.getY());
+                boolean r = super.dispatchDragEvent(e);
+                if (a == DragEvent.ACTION_DRAG_ENDED) {
+                    dragging = false; hold(-1);
+                    pager.post(() -> { remove.setVisibility(View.GONE); footprint.setVisibility(View.GONE); pager.setScaleY(1); buildGrid(); }); // after the current dispatch
+                }
+                return r;
+            }
+        };
         root.addView(desk, new FrameLayout.LayoutParams(-1, -1));
         int pad = dp(8);
         pager = new Pager(this, () -> pageDots.invalidate());
@@ -530,11 +543,14 @@ public class LauncherActivity extends Activity {
     }
 
     private void buildGrid() {
+        if (dragging) return; // new cells would miss the drop; the end of the drag rebuilds
+        for (int[] w : new ArrayList<>(home.widgets)) // before the cells, which stay inert under a widget
+            if (widgets.getAppWidgetInfo(w[0]) == null) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); home.save(); } // provider uninstalled
         pager.pages.removeAllViews(); dock.removeAllViews();
         for (int p = 0; p < home.pages; p++) {
             GridLayout g = new GridLayout(this);
             g.setColumnCount(home.cols); g.setRowCount(home.rows);
-            g.setPadding(dp(8), dp(8), dp(8), 0); // the Remove bar overlays the top row while dragging; drops on the rest of that row still land
+            g.setPadding(dp(8), dp(8), dp(8), 0);
             g.setOnDragListener((v, e) -> { // the margin around the cells: takes no drops, but holding a drag there turns the page
                 if (e.getAction() == DragEvent.ACTION_DRAG_LOCATION) hold(e.getX()); else hold(-1);
                 return e.getAction() != DragEvent.ACTION_DROP;
@@ -557,13 +573,11 @@ public class LauncherActivity extends Activity {
             dock.addView(f, new LinearLayout.LayoutParams(0, -1, 1f));
             fillCell(f, i, true);
         }
-        for (int[] w : new ArrayList<>(home.widgets)) {
-            AppWidgetProviderInfo info = widgets.getAppWidgetInfo(w[0]);
-            if (info == null) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); home.save(); continue; } // provider uninstalled
+        for (int[] w : home.widgets) {
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
                     GridLayout.spec(w[1] / home.cols % home.rows, w[3], GridLayout.FILL), GridLayout.spec(w[1] % home.cols, w[2], GridLayout.FILL));
             lp.width = 0; lp.height = 0;
-            page(w[1]).addView(widgetView(w, info), lp);
+            page(w[1]).addView(widgetView(w, widgets.getAppWidgetInfo(w[0])), lp);
         }
     }
 
@@ -588,11 +602,11 @@ public class LauncherActivity extends Activity {
         if (fo != null) {
             v = folderIcon(fo);
             v.setOnClickListener(x -> openFolder(key));
-            v.setOnLongClickListener(x -> { drag(x, cell); x.setVisibility(View.INVISIBLE); return true; }); // move, or drop on Remove
+            v.setOnLongClickListener(x -> { dragIcon(x, cell); return true; }); // move, or drop on Remove
         } else if (a != null) {
             v = item(); bind(v, a);
             v.setOnClickListener(x -> launch(a, x, null));
-            v.setOnLongClickListener(x -> { appMenu(x, a, () -> home.clear(cell), () -> { drag(x, cell); x.setVisibility(View.INVISIBLE); }); return true; });
+            v.setOnLongClickListener(x -> { appMenu(x, a, () -> home.clear(cell), () -> dragIcon(x, cell)); return true; });
         }
         if (v != null) {
             if (inDock) ((LinearLayout) v).getChildAt(1).setVisibility(View.GONE);
@@ -602,10 +616,21 @@ public class LauncherActivity extends Activity {
         if (!inDock) f.setOnLongClickListener(x -> { homeMenu(cell); return true; }); // long-press empty space
     }
 
+    /**
+     * Shows the Remove bar and squeezes the grid below it, so it covers no cell. Waits until the drag has clearly moved, since a widget
+     * dropped in place opens its menu, and until it is below the bar, so the bar never appears under the finger.
+     */
+    private void showRemove(float x, float y) {
+        int bar = dp(72);
+        if (remove.getVisibility() == View.VISIBLE || Math.hypot(x - dragX, y - dragY) < dp(24) || y < desk.getPaddingTop() + bar) return;
+        remove.setVisibility(View.VISIBLE);
+        pager.setPivotY(pager.getHeight()); pager.setScaleY(1 - (float) bar / pager.getHeight());
+    }
+
     private boolean onCellDrag(View f, int cell, DragEvent e) {
         Object s = e.getLocalState();
         switch (e.getAction()) {
-            case DragEvent.ACTION_DRAG_STARTED: if (!(s instanceof String)) remove.setVisibility(View.VISIBLE); return true;
+            case DragEvent.ACTION_DRAG_STARTED: return true;
             case DragEvent.ACTION_DRAG_ENTERED: showFootprint(f, cell, s); return true;
             case DragEvent.ACTION_DRAG_LOCATION: if (cell < home.grid) hold(f.getLeft() + e.getX()); return true;
             case DragEvent.ACTION_DRAG_EXITED: hold(-1); footprint.setVisibility(View.GONE); return true;
@@ -628,14 +653,6 @@ public class LauncherActivity extends Activity {
                 } else if (free(cell)) home.cells[cell] = in;
                 else return false; // cell taken, new shortcut is not placed
                 home.save(); return true;
-            case DragEvent.ACTION_DRAG_ENDED:
-                // every cell gets this; rebuild once, after the current dispatch
-                hold(-1);
-                if (!rebuildPosted) {
-                    rebuildPosted = true;
-                    pager.post(() -> { rebuildPosted = false; remove.setVisibility(View.GONE); footprint.setVisibility(View.GONE); buildGrid(); });
-                }
-                return true;
         }
         return true;
     }
@@ -652,8 +669,8 @@ public class LauncherActivity extends Activity {
         }
         View p = cell < home.grid ? pager : dock; // the page under the finger fills the pager
         footprint.setBackground(Hud.frame(this, ok ? Hud.VIOLET : Hud.PINK, ok ? 0x338F86FF : 0x33FF2D8A));
-        footprint.setX(p.getX() + a.getLeft()); footprint.setY(p.getY() + a.getTop());
-        footprint.getLayoutParams().width = b.getRight() - a.getLeft(); footprint.getLayoutParams().height = b.getBottom() - a.getTop();
+        footprint.setX(p.getX() + a.getLeft()); footprint.setY(p.getY() + p.getPivotY() * (1 - p.getScaleY()) + a.getTop() * p.getScaleY()); // the grid is squeezed while the Remove bar shows
+        footprint.getLayoutParams().width = b.getRight() - a.getLeft(); footprint.getLayoutParams().height = Math.round((b.getBottom() - a.getTop()) * p.getScaleY());
         footprint.requestLayout(); footprint.setVisibility(View.VISIBLE);
     }
 
@@ -852,13 +869,13 @@ public class LauncherActivity extends Activity {
             boolean longPressed; float x, y;
             final Runnable press = () -> { // long press picks the widget up; dropping it in place opens its menu
                 longPressed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                dragOffset = Math.min(w[3] - 1, (int) (y * w[3] / getHeight())) * home.cols + Math.min(w[2] - 1, (int) (x * w[2] / getWidth()));
-                startDragAndDrop(ClipData.newPlainText("widget", String.valueOf(w[0])), new View.DragShadowBuilder(this) {
+                int grabbed = Math.min(w[3] - 1, (int) (y * w[3] / getHeight())) * home.cols + Math.min(w[2] - 1, (int) (x * w[2] / getWidth()));
+                boolean started = startDragAndDrop(ClipData.newPlainText("widget", String.valueOf(w[0])), new View.DragShadowBuilder(this) {
                     @Override public void onProvideShadowMetrics(Point size, Point touch) { // shadow stays where it was grabbed, matching dragOffset
                         super.onProvideShadowMetrics(size, touch); touch.set((int) x, (int) y);
                     }
                 }, w, 0);
-                setVisibility(View.INVISIBLE);
+                if (started) { dragOffset = grabbed; setVisibility(View.INVISIBLE); } // fails while another finger drags; only the end of a drag shows it again
             };
             @Override public boolean onInterceptTouchEvent(MotionEvent e) { track(e); return longPressed; } // after a long press the widget gets CANCEL, not a click
             @Override public boolean onTouchEvent(MotionEvent e) { track(e); return true; } // keeps the stream when no widget child takes the touch
@@ -955,9 +972,12 @@ public class LauncherActivity extends Activity {
         Toast.makeText(this, home.pages > 1 ? "Added to home, page " + (page + 1) : "Added to home", Toast.LENGTH_SHORT).show();
     }
 
-    private void drag(View v, Object state) {
-        v.startDragAndDrop(ClipData.newPlainText("app", String.valueOf(state)), new View.DragShadowBuilder(v), state, 0);
+    private boolean drag(View v, Object state) {
+        return v.startDragAndDrop(ClipData.newPlainText("app", String.valueOf(state)), new View.DragShadowBuilder(v), state, 0);
     }
+
+    /** Drags an icon off its cell, which looks empty meanwhile. */
+    private void dragIcon(View v, int cell) { if (drag(v, cell)) v.setVisibility(View.INVISIBLE); }
 
     private View item() {
         LinearLayout l = new LinearLayout(this);
