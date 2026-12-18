@@ -14,7 +14,7 @@ public class ClockWidget extends AppWidgetProvider {
         int[] ids = m.getAppWidgetIds(new ComponentName(c, ClockWidget.class));
         if (ids.length == 0) return;
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_clock);
-        v.setTextViewText(R.id.temp, c.getSharedPreferences("w", 0).getString("t", "--") + "°");
+        v.setTextViewText(R.id.temp, HudWidget.temperature(c.getSharedPreferences("w", 0)));
         v.setOnClickPendingIntent(R.id.temp, PendingIntent.getActivity(c, 0, new Intent(c, SettingsActivity.class), PendingIntent.FLAG_IMMUTABLE));
         m.updateAppWidget(ids, v);
     }

@@ -88,7 +88,7 @@ public class HudWidget extends AppWidgetProvider {
             if (f2) sub = charging ? "CHARGING" : "BATTERY";
         } else if (k == WEATHER) {
             SharedPreferences w = c.getSharedPreferences("w", 0);
-            if (f0) main = w.getString("t", "--") + "°";
+            if (f0) main = temperature(w);
             if (f1) sub = condition(w.getInt("c", -1));
         } else {
             String[] n = next(c, f0, f1);
@@ -114,6 +114,18 @@ public class HudWidget extends AppWidgetProvider {
             cv.drawRect(i * (seg + gap), 0, i * (seg + gap) + seg, h, p);
         }
         return b;
+    }
+
+    static final String UNIT = "unit"; // pref in "w", index into UNITS
+    static final String[] UNITS = { "Celsius, no letter (°)", "Celsius (°C)", "Fahrenheit (°F)" };
+
+    static String temperature(SharedPreferences w) { return temperature(w.getString("t", null), w.getInt(UNIT, 0)); }
+    /** Cached Celsius value, or null before the first fetch, rounded in the chosen unit. */
+    static String temperature(String celsius, int unit) {
+        String suffix = unit == 2 ? "°F" : unit == 1 ? "°C" : "°";
+        if (celsius == null) return "--" + suffix;
+        double t = Double.parseDouble(celsius);
+        return Math.round(unit == 2 ? t * 9 / 5 + 32 : t) + suffix;
     }
 
     /** Short label for an Open-Meteo WMO weather code. */
