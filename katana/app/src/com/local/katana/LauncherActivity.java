@@ -614,8 +614,8 @@ public class LauncherActivity extends Activity {
         List<AppWidgetProviderInfo> ps = widgets.getInstalledProviders();
         String[] names = new String[ps.size()];
         for (int i = 0; i < names.length; i++) {
-            AppWidgetProviderInfo p = ps.get(i); int[] s = cellSize(p);
-            names[i] = p.getActivityInfo().applicationInfo.loadLabel(getPackageManager()) + ": " + p.loadLabel(getPackageManager()) + " (" + s[0] + "x" + s[1] + ")";
+            AppWidgetProviderInfo p = ps.get(i);
+            names[i] = p.getActivityInfo().applicationInfo.loadLabel(getPackageManager()) + ": " + p.loadLabel(getPackageManager());
         }
         Integer[] order = new Integer[names.length];
         for (int i = 0; i < order.length; i++) order[i] = i;
@@ -630,8 +630,9 @@ public class LauncherActivity extends Activity {
                 int i = getItem(pos);
                 AppWidgetProviderInfo p = ps.get(i);
                 int[] s = cellSize(p);
-                t.setText(p.loadLabel(getPackageManager()) + " (" + s[0] + "x" + s[1] + ")");
-                t.setContentDescription(names[i]);
+                String size = " (" + s[0] + "x" + s[1] + ")";
+                t.setText(p.loadLabel(getPackageManager()) + size);
+                t.setContentDescription(names[i] + size);
                 t.setTextSize(16); // same as the other dialogs
                 Drawable icon = p.getActivityInfo().applicationInfo.loadIcon(getPackageManager());
                 icon.setBounds(0, 0, dp(36), dp(36));
@@ -642,17 +643,20 @@ public class LauncherActivity extends Activity {
             }
         };
         EditText[] find = new EditText[1];
+        AlertDialog[] dialog = new AlertDialog[1];
         find[0] = searchBox("Search widgets", EditorInfo.IME_ACTION_DONE, () -> {
             String q = fold(find[0].getText().toString().trim());
             rows.setNotifyOnChange(false); rows.clear();
             for (int i : order) if (fold(names[i]).contains(q)) rows.add(i); // names hold the app name too
             rows.notifyDataSetChanged();
+            dialog[0].getListView().setSelection(0);
         });
         FrameLayout box = new FrameLayout(this);
         box.setPadding(dp(16), dp(16), dp(16), dp(8));
         box.addView(find[0], new FrameLayout.LayoutParams(-1, dp(52)));
         // in the title, because a long list pushes a view set with setView off the dialog
-        android.view.Window w = Hud.show(b.setCustomTitle(box).setAdapter(rows, (d, i) -> addWidget(ps.get(rows.getItem(i)), cell))).getWindow();
+        dialog[0] = Hud.show(b.setCustomTitle(box).setAdapter(rows, (d, i) -> addWidget(ps.get(rows.getItem(i)), cell)));
+        android.view.Window w = dialog[0].getWindow();
         w.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM); // AlertDialog blocks the keyboard unless setView has a text field
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         w.setGravity(Gravity.TOP); // search stays put while the list shrinks
