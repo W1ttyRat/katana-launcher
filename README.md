@@ -1,6 +1,6 @@
 # Katana launcher
 
-Custom Android home screen with a dark violet and pink cyber HUD look. One small APK (`com.local.katana`), plain Java, no libraries: the launcher, six animated widgets and glass-styled icons for every app.
+Custom Android home screen with a dark violet and pink cyber HUD look. One small APK (`com.local.katana`), plain Java, no libraries: the launcher, six widgets and glass-styled icons for every app.
 
 Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 or newer.
 
@@ -28,7 +28,7 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 | HUD time | 3x2 | Time and date |
 | HUD battery | 2x1 | 10-segment bar, percent and charging status |
 | HUD weather | 2x1 | Temperature and condition |
-| HUD next alarm | 2x1 | Next alarm, or the next calendar event if you turn it on |
+| HUD next alarm | 2x1 | Next alarm or calendar event, whichever is sooner (events need calendar access) |
 
 All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access.
 
