@@ -7,7 +7,7 @@
 
 ## Non-goals (for now)
 - Notification shade gesture, double-tap to lock (need accessibility service or hidden APIs).
-- Icon pack support for third-party packs, cloud sync, multiple home pages beyond a simple pager.
+- Icon pack support for third-party packs, cloud sync.
 
 ## Architecture
 One APK, `com.local.katana`:
@@ -17,7 +17,10 @@ One APK, `com.local.katana`:
 - New `LauncherActivity`: HOME/DEFAULT category, `singleTask`, `windowShowWallpaper` theme, transparent background.
 - New `AppRepo`: queries `PackageManager` for `ACTION_MAIN/CATEGORY_LAUNCHER` activities, listens for package add/remove.
 - New `IconRenderer`: composes the glass tile around each app icon (same look as the icon pack), cached on disk.
-- New `HomeStore`: home layout (cells, dock, folders) persisted as JSON in app files.
+- New `HomeStore`: home layout (pages, cells, dock, folders, widget placements) persisted as JSON in app files. Cells are numbered page after page, then the dock.
+- `Pager`: swipeable home pages, one `GridLayout` each.
+- `Dots`: notification listener that keeps the package names with a clearable notification.
+- `Backup`: export and checked import of the layout and settings. Location and recent apps are left out.
 - Widget hosting lives in `LauncherActivity`: `AppWidgetHost` + `AppWidgetManager.bindAppWidgetIdIfAllowed`, placements in `widgets.json`.
 - Drawer: swipe-up panel with search field over a blurred/dim wallpaper.
 

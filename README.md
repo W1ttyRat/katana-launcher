@@ -16,8 +16,10 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 
 ## Features
 
-- **Home screen:** adjustable grid (3 to 8 columns and rows), 4-slot dock, folders, drag and drop, and app menus with shortcuts.
-- **App list:** swipe up for all apps, with search and a settings button at the bottom and an A-Z rail on the side.
+- **Home screen:** up to 9 pages to swipe between, adjustable grid (3 to 8 columns and rows), 4-slot dock, folders, drag and drop, and app menus with shortcuts.
+- **App list:** swipe up for all apps, with recently used apps in the top row, search and a settings button at the bottom and an A-Z rail on the side. Apps can be hidden from it.
+- **Notification dots:** a pink dot on apps and folders with unread notifications, off until you allow notification access. Only app names are read, and nothing leaves the phone.
+- **Backup:** export the home screen, folders and settings to a file and import it again.
 - **Widgets:** Katana's own, plus widgets from any other app, picked from a searchable list with app icons. Move and resize them on the grid.
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
 - **Blade slash:** a fast violet and pink cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed is adjustable.
@@ -58,7 +60,13 @@ The APK also works as an icon theme in Nova Launcher, with the white hairline st
   <img src="docs/images/icon-border.jpg" width="32%" alt="Icon border picker in a HUD-framed dialog">
 </p>
 
-Long-press an empty spot on the home screen to add a widget or open Settings. Settings also opens from the gear next to search in the app list, or from the Katana Settings app.
+Long-press an empty spot on the home screen to add a widget, add or remove a page, or open Settings. When the home screen is full, the next app or widget you add gets a new page by itself. To move an icon or widget to another page, drag it to the side of the screen and hold it there. Settings also opens from the gear next to search in the app list, or from the Katana Settings app.
+
+To hide an app, long-press it in the app list. Settings > Hidden apps brings it back.
+
+Settings > Notification dots opens the notification access page. If Android calls it a restricted setting because the APK was downloaded, open App info for Katana, tap the menu and allow restricted settings first.
+
+Importing a backup replaces the current layout. Widgets come back only if they are still on the home screen, so on a new phone they have to be added again.
 
 ## Theme
 

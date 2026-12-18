@@ -1,4 +1,4 @@
-// Unit test for HomeStore.resize, the home grid migration: nothing may be lost or overlap when the grid changes.
+// Unit test for HomeStore: nothing may be lost or overlap when the grid or pages change, and broken layouts are refused.
 package com.local.katana;
 import static org.junit.Assert.*;
 import org.junit.Test;
@@ -37,5 +37,43 @@ public class HomeStoreCheck {
         assertFalse(h.resize(3, 3));
         assertEquals(30, h.grid); // unchanged
         assertEquals("app29", h.cells[29]);
+    }
+    @Test public void pagesComeAndGo() {
+        HomeStore h = new HomeStore();
+        h.cells[0] = "a"; h.cells[h.grid] = "dock";
+        h.addPage(); h.addPage();
+        assertEquals(90, h.grid);
+        assertEquals("dock", h.cells[90]);
+        h.cells[60] = "c";
+        h.widgets.add(new int[] { 7, 65, 2, 2 }); // third page
+        h.removePage(1);
+        assertEquals("a", h.cells[0]); assertEquals("c", h.cells[30]); assertEquals("dock", h.cells[60]);
+        assertArrayEquals(new int[] { 7, 35, 2, 2 }, h.widgets.get(0));
+        assertTrue(h.valid());
+    }
+    @Test public void resizeKeepsThingsOnTheirPage() {
+        HomeStore h = new HomeStore();
+        h.addPage();
+        h.cells[30] = "a"; h.cells[59] = "b"; h.cells[60] = "dock"; // second page, first and last cell
+        h.widgets.add(new int[] { 7, 47, 3, 2 }); // second page, row 3, column 2
+        assertTrue(h.resize(4, 4));
+        assertEquals("a", h.cells[16]); assertEquals("dock", h.cells[32]);
+        assertArrayEquals(new int[] { 7, 16 + 2 * 4 + 1, 3, 2 }, h.widgets.get(0)); // pulled up and left, not across the page end
+        assertTrue(java.util.Arrays.asList(h.cells).indexOf("b") > 16);
+        assertTrue(h.valid());
+    }
+    @Test public void refusesBrokenLayouts() {
+        HomeStore h = new HomeStore();
+        h.addPage();
+        h.widgets.add(new int[] { 7, 25, 2, 2 }); // last row of page one, would hang into page two
+        assertFalse(h.valid());
+        h.widgets.get(0)[1] = 0;
+        assertTrue(h.valid());
+        h.widgets.add(new int[] { 8, 6, 1, 1 }); // on top of the first widget
+        assertFalse(h.valid());
+        h.widgets.get(1)[1] = 2; h.widgets.get(1)[2] = Integer.MAX_VALUE;
+        assertFalse(h.valid());
+        h.widgets.clear(); h.cells = new String[5];
+        assertFalse(h.valid());
     }
 }

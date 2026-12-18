@@ -1,7 +1,8 @@
-// Loads launchable activities via LauncherApps sorted by label, reports package changes, launches apps, their shortcuts and app info.
+// Loads launchable activities via LauncherApps sorted by label, reports package changes, launches apps, their shortcuts and app info, and remembers recent and hidden apps.
 package com.local.katana;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.ShortcutInfo;
@@ -14,21 +15,28 @@ import android.os.UserHandle;
 import android.view.View;
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 class AppRepo {
     static class App {
         final LauncherActivityInfo info; final String label, key;
         App(LauncherActivityInfo i) { info = i; label = i.getLabel().toString(); key = i.getComponentName().flattenToString(); }
     }
+    static final String HIDDEN = "hidden", RECENT = "recent"; // prefs in "home": keys left out of the app list; last launched keys, newest first, one per line
+    private static final int RECENTS = 24; // more than the row shows, so hidden or removed apps leave no gaps
     final List<App> apps = new ArrayList<>();
     final Map<String, App> byKey = new HashMap<>();
+    private final SharedPreferences prefs;
     private final LauncherApps la;
     private final LauncherApps.Callback cb;
     AppRepo(Context c, Runnable onChange) {
+        prefs = c.getSharedPreferences("home", 0);
         la = c.getSystemService(LauncherApps.class);
         load();
         // shortcut: main profile only, work profile apps are not listed
@@ -50,7 +58,21 @@ class AppRepo {
         Collator col = Collator.getInstance();
         apps.sort((x, y) -> col.compare(x.label, y.label));
     }
-    void launch(App a, View from) { la.startMainActivity(a.info.getComponentName(), a.info.getUser(), bounds(from), null); }
+    void launch(App a, View from) {
+        la.startMainActivity(a.info.getComponentName(), a.info.getUser(), bounds(from), null);
+        List<String> l = recent();
+        l.remove(a.key); l.add(0, a.key);
+        prefs.edit().putString(RECENT, String.join("\n", l.subList(0, Math.min(RECENTS, l.size())))).apply();
+    }
+    /** Keys of apps launched from Katana, newest first. */
+    List<String> recent() { return new ArrayList<>(Arrays.asList(prefs.getString(RECENT, "").split("\n"))); }
+
+    static Set<String> hidden(Context c) { return c.getSharedPreferences("home", 0).getStringSet(HIDDEN, Collections.emptySet()); }
+    static void hide(Context c, String key, boolean hide) {
+        Set<String> s = new HashSet<>(hidden(c)); // the set from prefs must not be changed
+        if (hide) s.add(key); else s.remove(key);
+        c.getSharedPreferences("home", 0).edit().putStringSet(HIDDEN, s).apply();
+    }
     void appInfo(App a, View from) { la.startAppDetailsActivity(a.info.getComponentName(), a.info.getUser(), bounds(from), null); }
 
     /** Enabled manifest and dynamic shortcuts, manifest ones first; empty unless Katana is the default home app. */

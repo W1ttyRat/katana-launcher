@@ -1,9 +1,12 @@
-// Launcher settings: location and unit for the temperature, default home app, battery exemption, icon border and size, home grid size, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
+// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, layout backup, icon border and size, home grid size, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.app.role.RoleManager;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -23,12 +26,20 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.TreeMap;
 public class SettingsActivity extends Activity {
     private LinearLayout list;
 
     static final String ICON = "icon", COLS = "cols", ROWS = "rows"; // icon size in dp; requested grid, applied and cleared by the launcher
-    private static final int[] SIZES = { 48, 56, 64, 72 };
+    static final int[] SIZES = { 48, 56, 64, 72 };
     private static final String[] SIZE_NAMES = { "Small", "Medium", "Large", "Extra large" };
+    private static final int REQ_EXPORT = 1, REQ_IMPORT = 2, MAX_BACKUP = 1 << 20; // bytes; a real one is a few KB
     private static final String[] COUNTS = { "3", "4", "5", "6", "7", "8" }; // grid columns or rows
 
     private static final int BG =0xFF0D0E14, CARD = 0xFF181922, TEXT = 0xFFECEBF5, SUB = 0xFFA7A5C4, VIOLET = 0xFF8F86FF, PINK = 0xFFFF2D8A;
@@ -63,6 +74,8 @@ public class SettingsActivity extends Activity {
         RoleManager rm = getSystemService(RoleManager.class);
         boolean home = rm.isRoleHeld(RoleManager.ROLE_HOME);
         boolean exempt = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+        ComponentName dots = new ComponentName(this, Dots.class);
+        boolean dotsOn = getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(dots);
         section("System",
                 row(R.drawable.ic_location, "Location", !coarse ? "Off, the temperature can't update" : bg ? "Allowed all the time" : "Only while using, allow all the time", coarse && bg, chevron(), this::location),
                 row(R.drawable.ic_home, "Default home app", home ? "Katana" : "Katana is not the home app", home, chevron(), () -> {
@@ -72,7 +85,9 @@ public class SettingsActivity extends Activity {
                 row(R.drawable.ic_battery, "Battery optimization", exempt ? "Unrestricted" : "Optimized, updates may be delayed", exempt, chevron(), () -> {
                     if (exempt) startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
                     else startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
-                }));
+                }),
+                row(R.drawable.ic_settings, "Notification dots", dotsOn ? "On" : "Off, allow notification access to show them", true, chevron(), () ->
+                        startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, dots.flattenToString()))));
 
         SharedPreferences hp = getSharedPreferences("home", 0), wp = getSharedPreferences("w", 0);
         int unit = wp.getInt(HudWidget.UNIT, 0);
@@ -105,6 +120,24 @@ public class SettingsActivity extends Activity {
                         }))),
                 toggle(hp, Hud.SCANLINES, hp.getBoolean(Hud.SCANLINES, false), "Scanlines", "Faint lines over the home screen"));
 
+        Map<String, String> hidden = hiddenApps();
+        section("App list",
+                row(R.drawable.ic_settings, "Hidden apps", hidden.isEmpty() ? "None" : String.join(", ", hidden.values()), true, chevron(), () -> {
+                    if (hidden.isEmpty()) { toast("Long-press an app in the app list to hide it"); return; }
+                    String[] keys = hidden.keySet().toArray(new String[0]);
+                    Hud.show(Hud.dialog(this).setTitle("Tap an app to show it again")
+                            .setItems(hidden.values().toArray(new String[0]), (d, w) -> { AppRepo.hide(this, keys[w], false); render(); }));
+                }));
+        section("Backup",
+                row(R.drawable.ic_home, "Export layout", "Home screen, folders and settings to a file", true, chevron(), () ->
+                        pickFile(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE, "katana-backup.json"), REQ_EXPORT)),
+                row(R.drawable.ic_home, "Import layout", "Replace them with an exported file", true, chevron(), () -> Hud.show(Hud.dialog(this)
+                        .setTitle("Import layout")
+                        .setMessage("This replaces the current home screen, folders and settings. Widgets that are not on the home screen now have to be added again.")
+                        .setNegativeButton("Cancel", null)
+                        // any type: some file apps don't label .json files as JSON, and the content is checked anyway
+                        .setPositiveButton("Choose file", (d, w) -> pickFile(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), REQ_IMPORT)))));
+
         int speed = 0;
         for (int i = 0; i < Slash.MS.length; i++) if (Slash.MS[i] == Slash.ms(this)) speed = i;
         int sel = speed;
@@ -127,6 +160,44 @@ public class SettingsActivity extends Activity {
         note.setPadding(dp(8), dp(24), dp(8), 0); note.setAlpha(0.7f);
         list.addView(note);
     }
+
+    /** Hidden apps that are installed, key to label. */
+    private Map<String, String> hiddenApps() {
+        Map<String, String> m = new TreeMap<>();
+        for (String k : AppRepo.hidden(this)) {
+            ComponentName cn = ComponentName.unflattenFromString(k);
+            try { if (cn != null) m.put(k, getPackageManager().getActivityInfo(cn, 0).loadLabel(getPackageManager()).toString()); }
+            catch (PackageManager.NameNotFoundException e) {} // uninstalled: stays hidden if it comes back
+        }
+        return m;
+    }
+
+    private void pickFile(Intent i, int req) {
+        try { startActivityForResult(i.addCategory(Intent.CATEGORY_OPENABLE), req); }
+        catch (ActivityNotFoundException e) { toast("No file app found"); }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
+        if (req == REQ_EXPORT) {
+            try (OutputStream o = getContentResolver().openOutputStream(data.getData(), "wt")) {
+                o.write(Backup.write(this).getBytes(StandardCharsets.UTF_8));
+                toast("Layout exported");
+            } catch (Exception e) { toast("Export failed"); }
+        } else if (req == REQ_IMPORT) {
+            try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                byte[] b = new byte[MAX_BACKUP + 1];
+                int n = 0;
+                for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; ) n += r; // readNBytes needs Android 13
+                if (n > MAX_BACKUP) throw new IOException("too big");
+                int lost = Backup.restore(this, new String(b, 0, n, StandardCharsets.UTF_8));
+                ClockWidget.update(this); HudWidget.update(this, HudWidget.WEATHER); // the temperature unit may have changed
+                toast(lost == 0 ? "Layout imported" : "Layout imported, widgets to add again: " + lost);
+            } catch (Exception e) { toast("Import failed, nothing was changed"); } // unreadable, or not a Katana backup
+        }
+    }
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     /** Header plus rows in one group: outer corners round, inner corners tight, small gaps between rows. */
     private void section(String header, View... rows) {
