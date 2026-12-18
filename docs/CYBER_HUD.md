@@ -13,7 +13,7 @@ Target look for the launcher: a game-like heads-up display over the katana wallp
 
 ## Home
 - 5x6 grid and 4-slot dock (#5, #6), hosted widgets that move and resize (#7).
-- HUD readouts are Katana widgets on that grid, so they are placed, moved and resized like any widget: time and date, battery and charging, weather, next alarm or event. Each has style options: text size, alignment, which fields show, accent color. (#19)
+- HUD readouts (`HudWidget`) are Katana widgets on that grid, so they are placed, moved and resized like any widget: time and date, battery and charging, weather, next alarm or event. Each has style options: text size, alignment, which fields show, accent color. (#19)
 
 ## App list
 - Swipe up: blurred, dimmed wallpaper, icon grid, A-Z letter rail on the right, search bar at the bottom within thumb reach. (#8)

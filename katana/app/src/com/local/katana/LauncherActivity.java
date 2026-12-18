@@ -6,8 +6,13 @@ import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
+import android.app.AlarmManager;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.ShortcutInfo;
 import android.net.Uri;
@@ -78,6 +83,15 @@ public class LauncherActivity extends Activity {
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
     private boolean rebuildPosted;
     private int dragOffset; // cell grabbed within the dragged widget, as row * COLS + col
+    // keeps HUD widgets live: battery broadcasts come often (voltage, temperature), so only level or plug changes redraw
+    private final BroadcastReceiver hudLive = new BroadcastReceiver() {
+        int last = -1;
+        @Override public void onReceive(Context c, Intent i) {
+            if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(i.getAction())) { HudWidget.update(c, HudWidget.NEXT); return; }
+            int now = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 8 + i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+            if (now != last) { last = now; HudWidget.update(c, HudWidget.BATTERY); }
+        }
+    };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -94,6 +108,9 @@ public class LauncherActivity extends Activity {
             if (!used) host.deleteAppWidgetId(id);
         }
         repo = new AppRepo(this, () -> { icons.clear(); filter(); buildGrid(); });
+        IntentFilter live = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        live.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
+        registerReceiver(hudLive, live);
 
         FrameLayout root = new FrameLayout(this);
         desk = new FrameLayout(this); // home content, kept between the system bars
@@ -263,13 +280,15 @@ public class LauncherActivity extends Activity {
         scan.setVisibility(getSharedPreferences("home", 0).getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
         int rim = getSharedPreferences("home", 0).getInt("rim", 0); // may have changed in SettingsActivity
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
+        HudWidget.update(this, HudWidget.NEXT); // calendar events have no broadcast; coming home refreshes them
     }
+    @Override public void onRequestPermissionsResult(int req, String[] p, int[] g) { HudWidget.update(this, HudWidget.NEXT); } // calendar access from the HUD style menu
     @Override protected void onRestart() { // back from an app or the lock screen: home wipes in along the slash
         super.onRestart();
         if (!drawerOpen && Slash.on(this, Slash.HOME)) Slash.play(desk, Slash.ms(this), true, null);
     }
     @Override protected void onStop() { host.stopListening(); super.onStop(); }
-    @Override protected void onDestroy() { repo.close(); icons.close(); super.onDestroy(); }
+    @Override protected void onDestroy() { unregisterReceiver(hudLive); repo.close(); icons.close(); super.onDestroy(); }
 
     private void showDrawer(boolean show) {
         if (show == drawerOpen) return;
@@ -650,14 +669,17 @@ public class LauncherActivity extends Activity {
         for (int h = 1; h <= HomeStore.ROWS; h++)
             for (int c = 1; c <= HomeStore.COLS; c++)
                 if ((hz || c == w[2]) && (vt || h == w[3]) && (c != w[2] || h != w[3]) && fits(w[1], c, h, w)) sizes.add(new int[] { c, h });
-        String[] items = new String[sizes.size() + 1];
+        int first = HudWidget.kind(this, w[0]) >= 0 ? 2 : 1; // HUD widgets get Style after Remove
+        String[] items = new String[sizes.size() + first];
         items[0] = "Remove";
-        for (int i = 0; i < sizes.size(); i++) items[i + 1] = "Resize to " + sizes.get(i)[0] + "x" + sizes.get(i)[1];
+        if (first == 2) items[1] = "Style";
+        for (int i = 0; i < sizes.size(); i++) items[i + first] = "Resize to " + sizes.get(i)[0] + "x" + sizes.get(i)[1];
         slashMenu(Hud.show(Hud.dialog(this)
                 .setTitle(info.loadLabel(getPackageManager()) + " (" + w[2] + "x" + w[3] + ")")
                 .setItems(items, (d, i) -> {
                     if (i == 0) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); }
-                    else { w[2] = sizes.get(i - 1)[0]; w[3] = sizes.get(i - 1)[1]; cover(w); }
+                    else if (i < first) { HudWidget.style(this, w[0]); return; }
+                    else { w[2] = sizes.get(i - first)[0]; w[3] = sizes.get(i - first)[1]; cover(w); }
                     home.save(); buildGrid();
                 })).getWindow().getDecorView(), true);
     }
