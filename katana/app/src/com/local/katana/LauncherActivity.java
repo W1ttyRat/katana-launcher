@@ -71,7 +71,7 @@ public class LauncherActivity extends Activity {
     private GridView list;
     private EditText search;
     private TextView remove, bubble;
-    private View scan; // scanline overlay
+    private View scan, footprint; // scanline overlay; drop target outline
     private final List<AppRepo.App> shown = new ArrayList<>(); // app list filtered by the search text
     private boolean drawerOpen, railTouch;
     private PopupMenu menu; // open app menu, its icon, and the drag that moving the finger starts
@@ -121,6 +121,9 @@ public class LauncherActivity extends Activity {
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(-1, -1);
         gp.bottomMargin = dp(108); // room for the dock
         desk.addView(grid, gp);
+        footprint = new View(this); // drop target outline while dragging, see showFootprint
+        footprint.setVisibility(View.GONE);
+        desk.addView(footprint, new FrameLayout.LayoutParams(0, 0));
 
         dock = new LinearLayout(this);
         dock.setBackground(Hud.frame(this, Hud.VIOLET, 0x660D0E14));
@@ -463,8 +466,8 @@ public class LauncherActivity extends Activity {
         Object s = e.getLocalState();
         switch (e.getAction()) {
             case DragEvent.ACTION_DRAG_STARTED: if (!(s instanceof String)) remove.setVisibility(View.VISIBLE); return true;
-            case DragEvent.ACTION_DRAG_ENTERED: f.setBackgroundResource(R.drawable.bg_card); return true;
-            case DragEvent.ACTION_DRAG_EXITED: f.setBackground(null); return true;
+            case DragEvent.ACTION_DRAG_ENTERED: showFootprint(f, cell, s); return true;
+            case DragEvent.ACTION_DRAG_EXITED: footprint.setVisibility(View.GONE); return true;
             case DragEvent.ACTION_DROP:
                 if (s instanceof int[]) return dropWidget((int[]) s, cell);
                 if (home.widgetAt(cell) != null) return false; // under a widget
@@ -488,20 +491,41 @@ public class LauncherActivity extends Activity {
                 // every cell gets this; rebuild once, after the current dispatch
                 if (!rebuildPosted) {
                     rebuildPosted = true;
-                    grid.post(() -> { rebuildPosted = false; remove.setVisibility(View.GONE); buildGrid(); });
+                    grid.post(() -> { rebuildPosted = false; remove.setVisibility(View.GONE); footprint.setVisibility(View.GONE); buildGrid(); });
                 }
                 return true;
         }
         return true;
     }
 
+    /** Outlines where the drag would land: the hovered cell, or the dragged widget's whole area, pink if another widget is in the way. */
+    private void showFootprint(View f, int cell, Object s) {
+        View a = f, b = f;
+        boolean ok = true;
+        if (s instanceof int[]) {
+            if (cell >= HomeStore.GRID) return; // widgets never go in the dock
+            int[] w = (int[]) s; int to = widgetTarget(w, cell);
+            a = grid.getChildAt(to); b = grid.getChildAt(to + (w[3] - 1) * HomeStore.COLS + w[2] - 1); // cells are the grid's first children, in order
+            for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) { int[] o = home.widgetAt(to + r * HomeStore.COLS + c); ok &= o == null || o == w; }
+        }
+        View p = (View) a.getParent();
+        footprint.setBackground(Hud.frame(this, ok ? Hud.VIOLET : Hud.PINK, ok ? 0x338F86FF : 0x33FF2D8A));
+        footprint.setX(p.getX() + a.getLeft()); footprint.setY(p.getY() + a.getTop());
+        footprint.getLayoutParams().width = b.getRight() - a.getLeft(); footprint.getLayoutParams().height = b.getBottom() - a.getTop();
+        footprint.requestLayout(); footprint.setVisibility(View.VISIBLE);
+    }
+
+    /** Top-left cell a dragged widget lands on, clamped so a drop near an edge snaps into the grid instead of failing. */
+    private int widgetTarget(int[] w, int cell) {
+        int row = Math.max(0, Math.min(HomeStore.ROWS - w[3], cell / HomeStore.COLS - dragOffset / HomeStore.COLS));
+        int col = Math.max(0, Math.min(HomeStore.COLS - w[2], cell % HomeStore.COLS - dragOffset % HomeStore.COLS));
+        return row * HomeStore.COLS + col;
+    }
+
     /** Moves a dragged widget so the cell it was grabbed by lands on the drop cell; dropping it in place opens its menu. */
     private boolean dropWidget(int[] w, int cell) {
         if (cell >= HomeStore.GRID) return false;
-        // clamp, so a drop near an edge snaps into the grid instead of failing
-        int row = Math.max(0, Math.min(HomeStore.ROWS - w[3], cell / HomeStore.COLS - dragOffset / HomeStore.COLS));
-        int col = Math.max(0, Math.min(HomeStore.COLS - w[2], cell % HomeStore.COLS - dragOffset % HomeStore.COLS));
-        int to = row * HomeStore.COLS + col;
+        int to = widgetTarget(w, cell), row = to / HomeStore.COLS, col = to % HomeStore.COLS;
         if (to == w[1]) { grid.post(() -> widgetMenu(w, widgets.getAppWidgetInfo(w[0]))); return false; }
         // icons under the new spot move to the nearest free cells; other widgets are never moved
         List<Integer> bumped = new ArrayList<>(), spots = new ArrayList<>();
