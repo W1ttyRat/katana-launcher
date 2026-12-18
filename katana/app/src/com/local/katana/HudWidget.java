@@ -104,7 +104,7 @@ public class HudWidget extends AppWidgetProvider {
     /** Ten segments, lit up to the battery level; alpha dims the lit ones for the charging pulse. */
     private static Bitmap bar(Context c, int level, int accent, int alpha) {
         float d = c.getResources().getDisplayMetrics().density;
-        int n = 10, seg = Math.round(14 * d), gap = Math.round(3 * d), h = Math.round(8 * d);
+        int n = 10, seg = Math.round(12 * d), gap = Math.round(3 * d), h = Math.round(8 * d);
         Bitmap b = Bitmap.createBitmap(n * seg + (n - 1) * gap, h, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
