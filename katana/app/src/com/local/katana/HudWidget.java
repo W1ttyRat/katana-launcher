@@ -142,7 +142,7 @@ public class HudWidget extends AppWidgetProvider {
             Uri.Builder u = Instances.CONTENT_URI.buildUpon();
             ContentUris.appendId(u, now); ContentUris.appendId(u, now + 7 * DateUtils.DAY_IN_MILLIS);
             try (Cursor q = c.getContentResolver().query(u.build(), new String[] { Instances.BEGIN, Instances.TITLE },
-                    Instances.BEGIN + ">=?", new String[] { String.valueOf(now) }, Instances.BEGIN)) {
+                    Instances.ALL_DAY + "=0 AND " + Instances.BEGIN + ">=?", /* all-day events start at UTC midnight */ new String[] { String.valueOf(now) }, Instances.BEGIN)) {
                 if (q != null && q.moveToFirst() && q.getLong(0) < when) { when = q.getLong(0); what = q.getString(1) == null ? "EVENT" : q.getString(1); }
             } catch (RuntimeException e) { /* calendar provider missing: alarm only */ }
         }
