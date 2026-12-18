@@ -1,4 +1,4 @@
-// Home screen: 5x6 grid of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, swipe-up app list with search and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets.
+// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets.
 package com.local.katana;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -58,7 +58,7 @@ import java.util.Collections;
 import java.util.List;
 public class LauncherActivity extends Activity {
     private static final int HOST_ID = 1024, REQ_BIND = 1, REQ_CONFIG = 2;
-    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003; // app menu items; shortcuts use 0..n
+    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003, HIDE = 1004; // app menu items; shortcuts use 0..n
     private static final String RAIL = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private AppRepo repo;
     private IconRenderer icons;
@@ -66,13 +66,19 @@ public class LauncherActivity extends Activity {
     private int iconDp, icon, labelDp; // icon size from SettingsActivity as of onCreate; icon and label width as drawn, capped to a cell
     private AppWidgetHost host;
     private AppWidgetManager widgets;
-    private GridLayout grid;
+    private Pager pager; // one GridLayout per home page
+    private View pageDots;
+    private int edge; // side of the screen a drag is held at, -1 or 1, else 0
+    private final Runnable flip = () -> { this.footprint.setVisibility(View.GONE); pager.go(pager.page() + edge); pager.postDelayed(this.flip, 900); };
+    private final java.util.Map<View, List<String>> dotted = new java.util.WeakHashMap<>(); // icons and the app keys whose notifications they show
     private LinearLayout dock;
     private FrameLayout desk, drawer, folder;
     private EditText folderName;
     private GridLayout folderGrid;
     private String folderKey; // open folder, or null
+    private final Runnable dotsChanged = () -> { for (View v : new ArrayList<>(dotted.keySet())) dot(v, dotted.get(v)); };
     private GridView list;
+    private LinearLayout recent; // recently used apps above the list
     private EditText search;
     private TextView remove, bubble;
     private View scan, footprint; // scanline overlay; drop target outline
@@ -119,6 +125,7 @@ public class LauncherActivity extends Activity {
             if (!used) host.deleteAppWidgetId(id);
         }
         repo = new AppRepo(this, () -> { icons.clear(); filter(); buildGrid(); });
+        Dots.onChange = dotsChanged;
         IntentFilter live = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         live.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
         registerReceiver(hudLive, live);
@@ -126,12 +133,26 @@ public class LauncherActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         desk = new FrameLayout(this); // home content, kept between the system bars
         root.addView(desk, new FrameLayout.LayoutParams(-1, -1));
-        grid = new GridLayout(this);
-        grid.setColumnCount(home.cols); grid.setRowCount(home.rows);
-        int pad = dp(8); grid.setPadding(pad, dp(8), pad, 0); // the Remove bar overlays the top row while dragging; drops on the rest of that row still land
+        int pad = dp(8);
+        pager = new Pager(this, () -> pageDots.invalidate());
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(-1, -1);
         gp.bottomMargin = dp(108); // room for the dock
-        desk.addView(grid, gp);
+        desk.addView(pager, gp);
+        pageDots = new View(this) { // one dot per page in the gap above the dock, none for a single page
+            final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                if (home.pages < 2) return;
+                int now = pager.page();
+                for (int i = 0; i < home.pages; i++) {
+                    p.setColor(i == now ? Hud.PINK : 0x80FFFFFF);
+                    c.drawCircle(getWidth() / 2f + (i - (home.pages - 1) / 2f) * dp(12), getHeight() / 2f, dp(i == now ? 3 : 2), p);
+                }
+            }
+            @Override public CharSequence getContentDescription() { return home.pages < 2 ? null : "Page " + (pager.page() + 1) + " of " + home.pages; }
+        };
+        FrameLayout.LayoutParams dl = new FrameLayout.LayoutParams(-1, dp(8), Gravity.BOTTOM);
+        dl.bottomMargin = dp(100);
+        desk.addView(pageDots, dl);
         footprint = new View(this); // drop target outline while dragging, see showFootprint
         footprint.setVisibility(View.GONE);
         desk.addView(footprint, new FrameLayout.LayoutParams(0, 0));
@@ -167,12 +188,7 @@ public class LauncherActivity extends Activity {
             @Override public Object getItem(int i) { return shown.get(i); }
             @Override public long getItemId(int i) { return i; }
             @Override public View getView(int i, View v, ViewGroup p) {
-                AppRepo.App a = shown.get(i);
-                if (v == null) v = item();
-                bind(v, a);
-                v.setOnClickListener(x -> launch(a, x, () -> showDrawer(false)));
-                v.setOnLongClickListener(x -> { appMenu(x, a, null, () -> { drag(x, a.key); showDrawer(false); }); return true; });
-                return v;
+                return listItem(v == null ? item() : v, shown.get(i));
             }
         };
         list = new GridView(this);
@@ -196,8 +212,16 @@ public class LauncherActivity extends Activity {
             if (railTouch) list.setSelection(firstAt(k));
             return true;
         });
+        recent = new LinearLayout(this);
+        recent.setPadding(pad, dp(24), 0, dp(12));
+        android.graphics.drawable.GradientDrawable line = new android.graphics.drawable.GradientDrawable();
+        line.setColor(0x598F86FF); line.setSize(0, dp(1));
+        LinearLayout apps = new LinearLayout(this);
+        apps.setOrientation(LinearLayout.VERTICAL); apps.setDividerDrawable(line); apps.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        apps.addView(recent, new LinearLayout.LayoutParams(-1, -2));
+        apps.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout body = new LinearLayout(this);
-        body.addView(list, new LinearLayout.LayoutParams(0, -1, 1f));
+        body.addView(apps, new LinearLayout.LayoutParams(0, -1, 1f));
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(28), -1);
         rl.setMargins(0, dp(24), 0, dp(12));
         body.addView(rail, rl);
@@ -234,6 +258,7 @@ public class LauncherActivity extends Activity {
         drawer = new FrameLayout(this);
         drawer.setBackgroundColor(0xB30D0E14); // dims the wallpaper, which the window blur softens behind it
         drawer.setVisibility(View.GONE);
+        drawer.setOnTouchListener((v, e) -> true); // empty spots keep the touch, or it would reach the home screen behind
         drawer.addView(column, new FrameLayout.LayoutParams(-1, -1));
         drawer.addView(bubble, new FrameLayout.LayoutParams(dp(88), dp(88), Gravity.CENTER));
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
@@ -289,9 +314,14 @@ public class LauncherActivity extends Activity {
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) { gestures.onTouchEvent(e); return super.dispatchTouchEvent(e); }
     @Override public void onBackPressed() { closeFolder(); showDrawer(false); } // home screen never finishes on back
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeFolder(); showDrawer(false); }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (hasWindowFocus() && !drawerOpen && folderKey == null) pager.go(0); // Home pressed on the home screen; coming back from an app keeps the page
+        closeFolder(); showDrawer(false);
+    }
     @Override protected void onStart() {
         super.onStart(); host.startListening();
+        if (home.stale()) { recreate(); return; } // a backup was restored in SettingsActivity
         SharedPreferences hp = getSharedPreferences("home", 0);
         // SettingsActivity asked for a new grid: move this copy of home (the only writer), then rebuild everything for the new grid or icon size
         int nc = hp.getInt(SettingsActivity.COLS, home.cols), nr = hp.getInt(SettingsActivity.ROWS, home.rows);
@@ -304,6 +334,7 @@ public class LauncherActivity extends Activity {
         scan.setVisibility(hp.getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
         int rim = hp.getInt("rim", 0); // may have changed in SettingsActivity
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
+        filter(); // apps may have been unhidden in SettingsActivity
         HudWidget.update(this, HudWidget.NEXT); // calendar events have no broadcast; coming home refreshes them
     }
     @Override public void onRequestPermissionsResult(int req, String[] p, int[] g) { HudWidget.update(this, HudWidget.NEXT); } // calendar access from the HUD style menu
@@ -312,7 +343,7 @@ public class LauncherActivity extends Activity {
         if (!drawerOpen && Slash.on(this, Slash.HOME)) Slash.play(desk, Slash.ms(this), true, null);
     }
     @Override protected void onStop() { host.stopListening(); super.onStop(); }
-    @Override protected void onDestroy() { unregisterReceiver(hudLive); repo.close(); icons.close(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (Dots.onChange == dotsChanged) Dots.onChange = null; unregisterReceiver(hudLive); repo.close(); icons.close(); super.onDestroy(); }
 
     private void showDrawer(boolean show) {
         if (show == drawerOpen) return;
@@ -407,6 +438,7 @@ public class LauncherActivity extends Activity {
         l.addView(g, 0, new LinearLayout.LayoutParams(dp(icon), dp(icon)));
         ((TextView) l.getChildAt(1)).setText(f.name);
         l.setContentDescription("Folder " + f.name);
+        dot(g, f.apps);
         return l;
     }
 
@@ -426,8 +458,38 @@ public class LauncherActivity extends Activity {
     private void filter() {
         String q = fold(search.getText().toString().trim());
         shown.clear();
-        for (AppRepo.App a : repo.apps) if (fold(a.label).contains(q)) shown.add(a);
+        java.util.Set<String> hidden = AppRepo.hidden(this);
+        for (AppRepo.App a : repo.apps) if (!hidden.contains(a.key) && rank(fold(a.label), q) < 3) shown.add(a);
+        shown.sort(java.util.Comparator.comparingInt(a -> rank(fold(a.label), q))); // stable, so equal ranks stay A-Z
         drawerAdapter.notifyDataSetChanged();
+
+        recent.removeAllViews();
+        int n = Math.max(4, home.cols);
+        if (q.isEmpty()) for (String k : repo.recent()) {
+            AppRepo.App a = repo.byKey.get(k);
+            if (a == null || hidden.contains(k)) continue;
+            FrameLayout f = new FrameLayout(this);
+            f.addView(listItem(item(), a), new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+            recent.addView(f, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (recent.getChildCount() == n) break;
+        }
+        recent.setVisibility(recent.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+        if (recent.getChildCount() > 0) recent.setWeightSum(n); // few apps keep their column instead of spreading out
+    }
+
+    /** Search order for folded text: 0 the label starts with q, 1 a later word does, 2 q is anywhere else, 3 no match. */
+    static int rank(String label, String q) {
+        if (label.startsWith(q)) return 0;
+        for (int i = label.indexOf(q); i > 0; i = label.indexOf(q, i + 1)) if (!Character.isLetterOrDigit(label.charAt(i - 1))) return 1;
+        return label.contains(q) ? 2 : 3;
+    }
+
+    /** An app in the app list or its recent row. */
+    private View listItem(View v, AppRepo.App a) {
+        bind(v, a);
+        v.setOnClickListener(x -> launch(a, x, () -> showDrawer(false)));
+        v.setOnLongClickListener(x -> { appMenu(x, a, null, () -> { drag(x, a.key); showDrawer(false); }); return true; });
+        return v;
     }
 
     /** Lowercase without accents, so "ecran" finds "Écran" and É files under E on the rail. */
@@ -448,13 +510,24 @@ public class LauncherActivity extends Activity {
     }
 
     private void buildGrid() {
-        grid.removeAllViews(); dock.removeAllViews();
+        pager.pages.removeAllViews(); dock.removeAllViews();
+        for (int p = 0; p < home.pages; p++) {
+            GridLayout g = new GridLayout(this);
+            g.setColumnCount(home.cols); g.setRowCount(home.rows);
+            g.setPadding(dp(8), dp(8), dp(8), 0); // the Remove bar overlays the top row while dragging; drops on the rest of that row still land
+            g.setOnDragListener((v, e) -> { // the margin around the cells: takes no drops, but holding a drag there turns the page
+                if (e.getAction() == DragEvent.ACTION_DRAG_LOCATION) hold(e.getX()); else hold(-1);
+                return e.getAction() != DragEvent.ACTION_DROP;
+            });
+            pager.pages.addView(g, new LinearLayout.LayoutParams(0, -1));
+        }
+        pageDots.invalidate();
         // every grid cell gets a view so rows and columns keep equal weight; cells under a widget stay inert
         for (int i = 0; i < home.grid; i++) {
             FrameLayout f = new FrameLayout(this);
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(i / home.cols, 1f), GridLayout.spec(i % home.cols, 1f));
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(i / home.cols % home.rows, 1f), GridLayout.spec(i % home.cols, 1f));
             lp.width = 0; lp.height = 0;
-            grid.addView(f, lp);
+            page(i).addView(f, lp);
             final int cell = i;
             if (home.widgetAt(i) == null) fillCell(f, i, false);
             else f.setOnDragListener((v, e) -> onCellDrag(f, cell, e)); // target for moving that widget by a few cells
@@ -468,10 +541,23 @@ public class LauncherActivity extends Activity {
             AppWidgetProviderInfo info = widgets.getAppWidgetInfo(w[0]);
             if (info == null) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); home.save(); continue; } // provider uninstalled
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
-                    GridLayout.spec(w[1] / home.cols, w[3], GridLayout.FILL), GridLayout.spec(w[1] % home.cols, w[2], GridLayout.FILL));
+                    GridLayout.spec(w[1] / home.cols % home.rows, w[3], GridLayout.FILL), GridLayout.spec(w[1] % home.cols, w[2], GridLayout.FILL));
             lp.width = 0; lp.height = 0;
-            grid.addView(widgetView(w, info), lp);
+            page(w[1]).addView(widgetView(w, info), lp);
         }
+    }
+
+    /** The page holding a grid cell. */
+    private GridLayout page(int cell) { return (GridLayout) pager.pages.getChildAt(cell / home.pageCells()); }
+    private View cellView(int cell) { return page(cell).getChildAt(cell % home.pageCells()); } // cells are a page's first children, in order
+
+    /** Tracks a drag at x across the page: held at a side it turns the page. x below 0 means it is not over a page. */
+    private void hold(float x) {
+        int e = x < 0 ? 0 : x < dp(24) ? -1 : x > pager.getWidth() - dp(24) ? 1 : 0;
+        if (e == edge) return;
+        edge = e;
+        pager.removeCallbacks(flip);
+        if (e != 0) pager.postDelayed(flip, 600);
     }
 
     private void fillCell(FrameLayout f, int cell, boolean inDock) {
@@ -501,7 +587,8 @@ public class LauncherActivity extends Activity {
         switch (e.getAction()) {
             case DragEvent.ACTION_DRAG_STARTED: if (!(s instanceof String)) remove.setVisibility(View.VISIBLE); return true;
             case DragEvent.ACTION_DRAG_ENTERED: showFootprint(f, cell, s); return true;
-            case DragEvent.ACTION_DRAG_EXITED: footprint.setVisibility(View.GONE); return true;
+            case DragEvent.ACTION_DRAG_LOCATION: if (cell < home.grid) hold(f.getLeft() + e.getX()); return true;
+            case DragEvent.ACTION_DRAG_EXITED: hold(-1); footprint.setVisibility(View.GONE); return true;
             case DragEvent.ACTION_DROP:
                 if (s instanceof int[]) return dropWidget((int[]) s, cell);
                 if (home.widgetAt(cell) != null) return false; // under a widget
@@ -523,9 +610,10 @@ public class LauncherActivity extends Activity {
                 home.save(); return true;
             case DragEvent.ACTION_DRAG_ENDED:
                 // every cell gets this; rebuild once, after the current dispatch
+                hold(-1);
                 if (!rebuildPosted) {
                     rebuildPosted = true;
-                    grid.post(() -> { rebuildPosted = false; remove.setVisibility(View.GONE); footprint.setVisibility(View.GONE); buildGrid(); });
+                    pager.post(() -> { rebuildPosted = false; remove.setVisibility(View.GONE); footprint.setVisibility(View.GONE); buildGrid(); });
                 }
                 return true;
         }
@@ -539,10 +627,10 @@ public class LauncherActivity extends Activity {
         if (s instanceof int[]) {
             if (cell >= home.grid) return; // widgets never go in the dock
             int[] w = (int[]) s; int to = widgetTarget(w, cell);
-            a = grid.getChildAt(to); b = grid.getChildAt(to + (w[3] - 1) * home.cols + w[2] - 1); // cells are the grid's first children, in order
+            a = cellView(to); b = cellView(to + (w[3] - 1) * home.cols + w[2] - 1);
             for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) { int[] o = home.widgetAt(to + r * home.cols + c); ok &= o == null || o == w; }
         }
-        View p = (View) a.getParent();
+        View p = cell < home.grid ? pager : dock; // the page under the finger fills the pager
         footprint.setBackground(Hud.frame(this, ok ? Hud.VIOLET : Hud.PINK, ok ? 0x338F86FF : 0x33FF2D8A));
         footprint.setX(p.getX() + a.getLeft()); footprint.setY(p.getY() + a.getTop());
         footprint.getLayoutParams().width = b.getRight() - a.getLeft(); footprint.getLayoutParams().height = b.getBottom() - a.getTop();
@@ -551,16 +639,16 @@ public class LauncherActivity extends Activity {
 
     /** Top-left cell a dragged widget lands on, clamped so a drop near an edge snaps into the grid instead of failing. */
     private int widgetTarget(int[] w, int cell) {
-        int row = Math.max(0, Math.min(home.rows - w[3], cell / home.cols - dragOffset / home.cols));
+        int row = Math.max(0, Math.min(home.rows - w[3], cell / home.cols % home.rows - dragOffset / home.cols));
         int col = Math.max(0, Math.min(home.cols - w[2], cell % home.cols - dragOffset % home.cols));
-        return row * home.cols + col;
+        return cell / home.pageCells() * home.pageCells() + row * home.cols + col;
     }
 
     /** Moves a dragged widget so the cell it was grabbed by lands on the drop cell; dropping it in place opens its menu. */
     private boolean dropWidget(int[] w, int cell) {
         if (cell >= home.grid) return false;
         int to = widgetTarget(w, cell), row = to / home.cols, col = to % home.cols;
-        if (to == w[1]) { grid.post(() -> widgetMenu(w, widgets.getAppWidgetInfo(w[0]))); return false; }
+        if (to == w[1]) { pager.post(() -> widgetMenu(w, widgets.getAppWidgetInfo(w[0]))); return false; }
         // icons under the new spot move to the nearest free cells; other widgets are never moved
         List<Integer> bumped = new ArrayList<>(), spots = new ArrayList<>();
         for (int i = 0; i < home.grid; i++) {
@@ -580,7 +668,7 @@ public class LauncherActivity extends Activity {
     }
     private int dist(int a, int b) {
         int r = a / home.cols - b / home.cols, c = a % home.cols - b % home.cols;
-        return r * r + c * c;
+        return r * r + c * c + (a / home.pageCells() == b / home.pageCells() ? 0 : 10000); // any spot on the same page is nearer
     }
     private void alreadyOnHome() { Toast.makeText(this, "Already on home", Toast.LENGTH_SHORT).show(); }
     private void noRoom() { Toast.makeText(this, "No room there", Toast.LENGTH_SHORT).show(); }
@@ -593,7 +681,7 @@ public class LauncherActivity extends Activity {
 
     private boolean fits(int cell, int w, int h, int[] ignore) {
         int row = cell / home.cols, col = cell % home.cols;
-        if (col + w > home.cols || row + h > home.rows) return false;
+        if (col + w > home.cols || row % home.rows + h > home.rows) return false;
         for (int r = row; r < row + h; r++)
             for (int c = col; c < col + w; c++) {
                 int i = r * home.cols + c; int[] o = home.widgetAt(i);
@@ -604,8 +692,25 @@ public class LauncherActivity extends Activity {
 
     private void homeMenu(int cell) {
         slashMenu(Hud.show(Hud.dialog(this)
-                .setItems(new String[] { "Add widget", "Settings" }, (d, w) -> { if (w == 0) pickWidget(cell); else startActivity(new Intent(this, SettingsActivity.class)); })
+                .setItems(home.pages > 1 ? new String[] { "Add widget", "Settings", "Add page", "Remove this page" } : new String[] { "Add widget", "Settings", "Add page" }, (d, w) -> {
+                    if (w == 0) pickWidget(cell);
+                    else if (w == 1) startActivity(new Intent(this, SettingsActivity.class));
+                    else if (w == 2) addPage();
+                    else removePage(cell / home.pageCells());
+                })
                 ).getWindow().getDecorView(), true);
+    }
+
+    private void addPage() {
+        if (home.pages == HomeStore.MAX_PAGES) { Toast.makeText(this, "No more than " + HomeStore.MAX_PAGES + " pages", Toast.LENGTH_SHORT).show(); return; }
+        home.addPage(); home.save(); buildGrid();
+        pager.post(() -> pager.go(home.pages - 1)); // after the new page is laid out
+    }
+
+    private void removePage(int page) {
+        for (int i = page * home.pageCells(); i < (page + 1) * home.pageCells(); i++)
+            if (!free(i) || home.widgetAt(i) != null) { Toast.makeText(this, "Move or remove everything on this page first", Toast.LENGTH_SHORT).show(); return; }
+        home.removePage(page); home.save(); buildGrid();
     }
 
     // ---- widgets ----
@@ -665,8 +770,8 @@ public class LauncherActivity extends Activity {
 
     /** Default size in cells: the provider's target size, else enough cells for its minimum size. */
     private int[] cellSize(AppWidgetProviderInfo p) {
-        float cw = Math.max(1, grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight()) / (float) home.cols;
-        float ch = Math.max(1, grid.getHeight() - grid.getPaddingTop() - grid.getPaddingBottom()) / (float) home.rows;
+        float cw = Math.max(1, pager.getWidth() - dp(16)) / (float) home.cols; // less the page's padding
+        float ch = Math.max(1, pager.getHeight() - dp(8)) / (float) home.rows;
         int w = p.targetCellWidth > 0 ? p.targetCellWidth : (int) Math.ceil(p.minWidth / cw);
         int h = p.targetCellHeight > 0 ? p.targetCellHeight : (int) Math.ceil(p.minHeight / ch);
         return new int[] { Math.max(1, Math.min(w, home.cols)), Math.max(1, Math.min(h, home.rows)) };
@@ -675,9 +780,10 @@ public class LauncherActivity extends Activity {
     private void addWidget(AppWidgetProviderInfo p, int cell) {
         int[] s = cellSize(p);
         // nearest free spot to the pressed cell, so a wide widget pressed near the right edge still fits
-        int want = Math.min(cell / home.cols, home.rows - s[1]) * home.cols + Math.min(cell % home.cols, home.cols - s[0]);
+        int want = cell / home.pageCells() * home.pageCells() + Math.min(cell / home.cols % home.rows, home.rows - s[1]) * home.cols + Math.min(cell % home.cols, home.cols - s[0]);
         int at = -1;
         for (int i = 0; i < home.grid; i++) if (fits(i, s[0], s[1], null) && (at < 0 || dist(i, want) < dist(at, want))) at = i;
+        if (at < 0 && home.pages < HomeStore.MAX_PAGES) at = home.grid; // start of a new page, which placePending adds
         if (at < 0) { Toast.makeText(this, "No room for a " + s[0] + "x" + s[1] + " widget", Toast.LENGTH_SHORT).show(); return; }
         int id = host.allocateAppWidgetId();
         pending = new int[] { id, at, s[0], s[1] };
@@ -710,8 +816,10 @@ public class LauncherActivity extends Activity {
 
     private void placePending() {
         int[] w = pending; pending = null;
+        if (w[1] >= home.grid) { w[1] = home.grid; home.addPage(); } // only now, so a cancelled widget leaves no empty page
         if (!fits(w[1], w[2], w[3], null)) { host.deleteAppWidgetId(w[0]); return; } // grid changed meanwhile
         cover(w); home.widgets.add(w); home.save(); buildGrid();
+        pager.post(() -> pager.go(w[1] / home.pageCells())); // it may have landed on another page
     }
 
     /** Drops hidden missing-app keys under a widget, so a reinstalled app never ends up stuck beneath it. */
@@ -786,6 +894,7 @@ public class LauncherActivity extends Activity {
         int dpi = getResources().getDisplayMetrics().densityDpi;
         for (int i = 0; i < sc.size(); i++) mm.add(0, i, i, sc.get(i).getShortLabel()).setIcon(repo.shortcutIcon(sc.get(i), dpi));
         if (unpin == null) mm.add(1, ADD, 100, "Add to home"); else mm.add(1, REMOVE, 100, "Remove"); // order: after the shortcuts
+        if (unpin == null) mm.add(1, HIDE, 101, "Hide from app list");
         mm.add(1, INFO, 101, "App info");
         if ((a.info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0) mm.add(1, UNINSTALL, 102, "Uninstall");
         m.setForceShowIcon(true);
@@ -794,9 +903,10 @@ public class LauncherActivity extends Activity {
             if (id < sc.size()) repo.startShortcut(sc.get(id), v);
             else if (id == ADD) addToHome(a);
             else if (id == REMOVE) { unpin.run(); home.save(); buildGrid(); }
+            else if (id == HIDE) { AppRepo.hide(this, a.key, true); filter(); Toast.makeText(this, "Hidden, undo in Settings > Hidden apps", Toast.LENGTH_SHORT).show(); }
             else if (id == INFO) repo.appInfo(a, v);
             else startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.info.getComponentName().getPackageName(), null)));
-            if (id != ADD) {
+            if (id != ADD && id != HIDE) {
                 String k = folderKey;
                 showDrawer(false); closeFolder();
                 if (id == REMOVE && k != null && home.folders.containsKey(k)) openFolder(k); // show what is left
@@ -809,15 +919,22 @@ public class LauncherActivity extends Activity {
         slashMenu(v, false); // PopupMenu does not expose its window, so the blade crosses the pressed icon
     }
 
+    /** Puts the app in the first free cell, from the page last looked at on; a full home screen gets a new page. */
     private void addToHome(AppRepo.App a) {
         if (home.has(a.key)) { alreadyOnHome(); return; }
-        for (int i = 0; i < home.grid; i++)
-            if (free(i) && home.widgetAt(i) == null) {
-                home.cells[i] = a.key; home.save(); buildGrid();
-                Toast.makeText(this, "Added to home", Toast.LENGTH_SHORT).show();
-                return;
-            }
-        noRoom();
+        int at = -1;
+        for (int k = 0; k < home.grid && at < 0; k++) {
+            int i = (pager.page() * home.pageCells() + k) % home.grid;
+            if (free(i) && home.widgetAt(i) == null) at = i;
+        }
+        if (at < 0) {
+            if (home.pages == HomeStore.MAX_PAGES) { noRoom(); return; }
+            at = home.grid; home.addPage();
+        }
+        int page = at / home.pageCells();
+        home.cells[at] = a.key; home.save(); buildGrid();
+        pager.post(() -> pager.go(page)); // after a new page is laid out
+        Toast.makeText(this, home.pages > 1 ? "Added to home, page " + (page + 1) : "Added to home", Toast.LENGTH_SHORT).show();
     }
 
     private void drag(View v, Object state) {
@@ -847,6 +964,20 @@ public class LauncherActivity extends Activity {
         icons.bind(a, (ImageView) l.getChildAt(0));
         ((TextView) l.getChildAt(1)).setText(a.label);
         v.setContentDescription(a.label);
+        dot(l.getChildAt(0), Collections.singletonList(a.key));
+    }
+
+    /** Pink dot on an icon (or folder tile) while one of these apps has a notification; kept current by Dots.onChange. */
+    private void dot(View icon, List<String> keys) {
+        dotted.put(icon, keys);
+        boolean on = false;
+        for (String k : keys) on |= repo.byKey.containsKey(k) && Dots.packages.contains(k.substring(0, k.indexOf('/')));
+        if (on == (icon.getForeground() != null)) return;
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setShape(android.graphics.drawable.GradientDrawable.OVAL); d.setColor(Hud.PINK); d.setStroke(dp(2), 0xFF0D0E14); d.setSize(dp(14), dp(14));
+        icon.setForegroundGravity(Gravity.TOP | Gravity.END);
+        icon.setForeground(on ? d : null);
+        ((View) icon.getParent()).setStateDescription(on ? "Has notifications" : null);
     }
     private int dp(int x) { return Math.round(x * getResources().getDisplayMetrics().density); }
 }
