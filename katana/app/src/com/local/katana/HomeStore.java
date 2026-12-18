@@ -1,4 +1,4 @@
-// Home layout: grid size, one flattened component name, folder key or null per grid cell then per dock slot, and placed widgets (home.json), and folders (folders.json).
+// Home layout: grid size and pages, one flattened component name, folder key or null per grid cell (page after page) then per dock slot, and placed widgets (home.json), and folders (folders.json).
 package com.local.katana;
 import android.content.Context;
 import android.util.AtomicFile;
@@ -10,10 +10,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 class HomeStore {
-    static final int DOCK = 4;
-    int cols = 5, rows = 6, grid = cols * rows; // saved in home.json; change with resize
+    static final int DOCK = 4, MAX_PAGES = 9;
+    private static int latest; // goes up when a backup replaces the saved layout
+    private int version = latest;
+    int cols = 5, rows = 6, pages = 1, grid = cols * rows; // rows are per page, grid counts the cells of all pages; saved in home.json; change with resize, addPage and removePage
     String[] cells; // indices grid.. are the dock
     List<int[]> widgets = new ArrayList<>(); // {appWidgetId, cell, width in cells, height in cells}
     final Map<String, Folder> folders = new HashMap<>(); // a cell holding a key from here shows that folder
@@ -28,7 +31,7 @@ class HomeStore {
         try {
             String s = read(file);
             if (s.startsWith("[")) a = new JSONArray(s); // older files: bare 5x6 cell list, widgets in widgets.json
-            else { JSONObject o = new JSONObject(s); a = o.getJSONArray("cells"); wa = o.getJSONArray("widgets"); cols = o.getInt("cols"); rows = o.getInt("rows"); grid = cols * rows; }
+            else { JSONObject o = new JSONObject(s); a = o.getJSONArray("cells"); wa = o.getJSONArray("widgets"); cols = o.getInt("cols"); rows = o.getInt("rows"); pages = o.optInt("pages", 1); grid = cols * rows * pages; }
         } catch (Exception ignored) {} // first start or unreadable: empty grid
         cells = new String[grid + DOCK];
         try {
@@ -42,14 +45,31 @@ class HomeStore {
             }
         } catch (Exception ignored) {} // no widgets yet
         try {
-            a = new JSONArray(read(folderFile));
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.getJSONObject(i); JSONArray apps = o.getJSONArray("apps");
-                Folder f = new Folder(); f.name = o.getString("name");
-                for (int j = 0; j < apps.length(); j++) f.apps.add(apps.getString(j));
-                folders.put(o.getString("key"), f);
-            }
+            readFolders(new JSONArray(read(folderFile)));
         } catch (Exception ignored) {} // no folders yet
+    }
+
+    int pageCells() { return cols * rows; }
+
+    /** True once a backup replaced the layout this copy was read from; save then does nothing. */
+    boolean stale() { return version != latest; }
+
+    /** Adds an empty page after the last one. */
+    void addPage() {
+        String[] n = new String[cells.length + pageCells()];
+        System.arraycopy(cells, 0, n, 0, grid);
+        System.arraycopy(cells, grid, n, grid + pageCells(), DOCK);
+        cells = n; pages++; grid += pageCells();
+    }
+
+    /** Removes a page with whatever its cells still hold; the caller checks it has no widgets. */
+    void removePage(int page) {
+        int size = pageCells(), from = page * size;
+        String[] n = new String[cells.length - size];
+        System.arraycopy(cells, 0, n, 0, from);
+        System.arraycopy(cells, from + size, n, from, cells.length - from - size);
+        for (int[] w : widgets) if (w[1] >= from + size) w[1] -= size;
+        cells = n; pages--; grid -= size;
     }
 
     /** Turns the app in cell into a folder holding it, and returns the folder. */
@@ -83,40 +103,43 @@ class HomeStore {
     }
 
     /**
-     * Moves everything onto an nc x nr grid: widgets first, at their old row and column (shifted in, or moved, if needed; never shrunk),
-     * then apps and folders at their old cell, else the first free one. Changes nothing and returns false if it can't all fit.
+     * Moves everything onto nc x nr pages: widgets first, at their old page, row and column (shifted in, or moved, if needed; never shrunk),
+     * then apps and folders at their old cell, else the first free one from their page on. Changes nothing and returns false if it can't all fit.
      */
     boolean resize(int nc, int nr) {
-        int ng = nc * nr;
+        int size = nc * nr, ng = size * pages;
         boolean[] used = new boolean[ng];
         List<int[]> nw = new ArrayList<>();
         for (int[] w : widgets) {
             // a widget's size is its provider's call (it may not be resizable), so one that no longer fits blocks the change
-            int at = w[2] > nc || w[3] > nr ? -1 : spot(used, nc, nr, w[1] / cols, w[1] % cols, w[2], w[3]);
+            int at = w[2] > nc || w[3] > nr ? -1 : spot(used, nc, nr, w[1] / pageCells(), w[1] / cols % rows, w[1] % cols, w[2], w[3]);
             if (at < 0) return false;
             nw.add(new int[] { w[0], at, w[2], w[3] });
         }
         String[] nCells = new String[ng + DOCK];
         System.arraycopy(cells, grid, nCells, ng, DOCK);
-        List<String> moved = new ArrayList<>();
+        List<Integer> moved = new ArrayList<>();
         for (int i = 0; i < grid; i++) {
             if (cells[i] == null) continue;
-            int r = i / cols, c = i % cols, j = r * nc + c;
+            int r = i / cols % rows, c = i % cols, j = i / pageCells() * size + r * nc + c;
             if (r < nr && c < nc && !used[j]) { nCells[j] = cells[i]; used[j] = true; }
-            else moved.add(cells[i]);
+            else moved.add(i);
         }
-        for (int j = 0; j < ng && !moved.isEmpty(); j++) if (!used[j]) { nCells[j] = moved.remove(0); used[j] = true; }
-        if (!moved.isEmpty()) return false;
+        for (int i : moved) {
+            int at = spot(used, nc, nr, i / pageCells(), 0, 0, 1, 1);
+            if (at < 0) return false;
+            nCells[at] = cells[i];
+        }
         cols = nc; rows = nr; grid = ng; cells = nCells; widgets = nw;
         return true;
     }
 
-    /** Top-left cell for a w x h block: at row, col (pulled inside the grid) if free, else the first free spot; marks it used. -1 if none. */
-    private static int spot(boolean[] used, int nc, int nr, int row, int col, int w, int h) {
-        int first = Math.min(row, nr - h) * nc + Math.min(col, nc - w);
+    /** Top-left cell for a w x h block: on page at row, col (pulled inside the grid) if free, else the first free spot from that page on; marks it used. -1 if none. */
+    private static int spot(boolean[] used, int nc, int nr, int page, int row, int col, int w, int h) {
+        int start = page * nc * nr, first = start + Math.min(row, nr - h) * nc + Math.min(col, nc - w);
         for (int k = -1; k < used.length; k++) {
-            int at = k < 0 ? first : k, r0 = at / nc, c0 = at % nc;
-            if (r0 + h > nr || c0 + w > nc) continue;
+            int at = k < 0 ? first : (start + k) % used.length, r0 = at / nc, c0 = at % nc;
+            if (r0 % nr + h > nr || c0 + w > nc) continue;
             boolean free = true;
             for (int r = r0; r < r0 + h; r++) for (int c = c0; c < c0 + w; c++) free &= !used[r * nc + c];
             if (!free) continue;
@@ -133,23 +156,74 @@ class HomeStore {
         return false;
     }
 
-    void save() {
-        // folders first: a crash before home.json is written leaves an unused folder, not a cell pointing at a missing one
+    /** False if the grid is out of range, the cells don't match it, or a widget leaves its page or overlaps another. */
+    boolean valid() {
+        if (cols < 3 || cols > 8 || rows < 3 || rows > 8 || pages < 1 || pages > MAX_PAGES || cells.length != pageCells() * pages + DOCK) return false;
+        boolean[] used = new boolean[grid];
+        for (int[] w : widgets) {
+            if (w[1] < 0 || w[1] >= grid || w[2] < 1 || w[3] < 1 || w[2] > cols || w[3] > rows || w[1] % cols + w[2] > cols || w[1] / cols % rows + w[3] > rows) return false;
+            for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) {
+                int i = w[1] + r * cols + c;
+                if (used[i]) return false;
+                used[i] = true;
+            }
+        }
+        return true;
+    }
+
+    /** Takes over a layout from a backup, unsaved. Throws if it is malformed; this copy is then unusable. */
+    void replace(JSONObject o, JSONArray fs) throws JSONException {
+        cols = o.getInt("cols"); rows = o.getInt("rows"); pages = o.getInt("pages");
+        JSONArray a = o.getJSONArray("cells"), ws = o.getJSONArray("widgets");
+        cells = new String[a.length()]; widgets.clear(); folders.clear();
+        for (int i = 0; i < cells.length; i++) cells[i] = a.isNull(i) ? null : a.getString(i);
+        for (int i = 0; i < ws.length(); i++) {
+            JSONArray w = ws.getJSONArray(i);
+            widgets.add(new int[] { w.getInt(0), w.getInt(1), w.getInt(2), w.getInt(3) });
+        }
+        readFolders(fs);
+        grid = cols * rows * pages;
+        if (!valid()) throw new JSONException("bad layout");
+    }
+
+    /** Saves a layout taken over with replace and makes every older copy stale. */
+    boolean saveReplaced() {
+        version = ++latest;
+        return save();
+    }
+
+    private void readFolders(JSONArray a) throws JSONException {
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.getJSONObject(i); JSONArray apps = o.getJSONArray("apps");
+            Folder f = new Folder(); f.name = o.getString("name");
+            for (int j = 0; j < apps.length(); j++) f.apps.add(apps.getString(j));
+            folders.put(o.getString("key"), f);
+        }
+    }
+
+    JSONArray foldersJson() throws JSONException {
         JSONArray f = new JSONArray();
-        try {
-            for (Map.Entry<String, Folder> e : folders.entrySet())
-                f.put(new JSONObject().put("key", e.getKey()).put("name", e.getValue().name).put("apps", new JSONArray(e.getValue().apps)));
-        } catch (Exception ignored) {} // put only throws on non-finite numbers
-        write(folderFile, f);
-        JSONArray a = new JSONArray();
+        for (Map.Entry<String, Folder> e : folders.entrySet())
+            f.put(new JSONObject().put("key", e.getKey()).put("name", e.getValue().name).put("apps", new JSONArray(e.getValue().apps)));
+        return f;
+    }
+
+    JSONObject toJson() throws JSONException {
+        JSONArray a = new JSONArray(), w = new JSONArray();
         for (String s : cells) a.put(s == null ? JSONObject.NULL : s);
-        JSONArray w = new JSONArray();
         for (int[] x : widgets) w.put(new JSONArray().put(x[0]).put(x[1]).put(x[2]).put(x[3]));
-        // one file, so a grid change never leaves cells and widget positions on different grids
+        // one object, so a grid change never leaves cells and widget positions on different grids
+        return new JSONObject().put("cols", cols).put("rows", rows).put("pages", pages).put("cells", a).put("widgets", w);
+    }
+
+    boolean save() {
+        if (stale()) return false; // never write an old layout over a restored one
         try {
-            // pre grid-size widget list, now in home.json; kept until home.json holds the widgets
-            if (write(file, new JSONObject().put("cols", cols).put("rows", rows).put("cells", a).put("widgets", w))) widgetFile.delete();
-        } catch (Exception ignored) {} // put only throws on non-finite numbers
+            // folders first: a crash before home.json is written leaves an unused folder, not a cell pointing at a missing one
+            if (!write(folderFile, foldersJson()) || !write(file, toJson())) return false;
+            widgetFile.delete(); // pre grid-size widget list, now in home.json; kept until home.json holds the widgets
+            return true;
+        } catch (JSONException e) { return false; } // put only throws on non-finite numbers
     }
 
     private static String read(AtomicFile f) throws Exception {
