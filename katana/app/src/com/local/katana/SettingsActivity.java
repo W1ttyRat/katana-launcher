@@ -72,8 +72,9 @@ public class SettingsActivity extends Activity {
         SharedPreferences hp = getSharedPreferences("home", 0);
         int rim = hp.getInt("rim", 0);
         View swatch = new View(this);
-        GradientDrawable sw = IconRenderer.TINTS[rim] == 0 ? new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] { VIOLET, PINK }) : new GradientDrawable();
-        if (IconRenderer.TINTS[rim] != 0) sw.setColor(IconRenderer.TINTS[rim]);
+        int c = IconRenderer.SWATCH[rim];
+        GradientDrawable sw = new GradientDrawable(GradientDrawable.Orientation.TL_BR, c == IconRenderer.APP ? new int[] { PINK, 0xFFFFC23D, 0xFF3DDC97, VIOLET, PINK } : new int[] { c, c }); // multicolor: varies per app
+        if (c == IconRenderer.APP) sw.setGradientType(GradientDrawable.SWEEP_GRADIENT);
         sw.setShape(GradientDrawable.OVAL); sw.setStroke(dp(1), 0x33FFFFFF);
         swatch.setBackground(sw);
         swatch.setLayoutParams(new LinearLayout.LayoutParams(dp(22), dp(22)));
