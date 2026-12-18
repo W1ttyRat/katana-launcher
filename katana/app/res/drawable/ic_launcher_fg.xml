@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App icon: a katana planted in a hill in front of a glowing violet moon -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M20,48a34,34 0 1,0 68,0a34,34 0 1,0 -68,0z"> <!-- glow -->
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="54" android:centerY="48" android:gradientRadius="34">
+            <item android:offset="0.6" android:color="#998F86FF"/><item android:offset="0.75" android:color="#408F86FF"/><item android:offset="1" android:color="#008F86FF"/>
+        </gradient></aapt:attr>
+    </path>
+    <path android:pathData="M32.5,48a21.5,21.5 0 1,0 43,0a21.5,21.5 0 1,0 -43,0z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="60" android:centerY="40" android:gradientRadius="34">
+            <item android:offset="0" android:color="#F3F0FF"/><item android:offset="0.55" android:color="#B3ABFF"/><item android:offset="1" android:color="#6A5FE0"/>
+        </gradient></aapt:attr>
+    </path>
+    <path android:pathData="M0,84Q26,80 42,74Q54,69.5 66,74Q84,80 108,83V108H0z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="66" android:endX="0" android:endY="92" android:startColor="#15132A" android:endColor="#050509"/></aapt:attr>
+    </path>
+    <group android:pivotX="54" android:pivotY="72" android:rotation="14">
+        <path android:fillColor="#0A0912" android:pathData="M52.3,74Q51.2,60 52.4,46.5L55.8,46.5Q54.9,60 56.2,74z"/>
+        <path android:fillColor="#FF2D8A" android:pathData="M55.3,47L55.8,47Q54.9,60 56.2,73L55.6,73Q54.3,60 55.3,47z"/>
+        <path android:strokeColor="#0A0912" android:strokeWidth="2.3" android:strokeLineCap="round" android:pathData="M49,45.75h10.2"/>
+        <path android:fillColor="#0A0912" android:pathData="M52.2,45L52.8,29Q54.8,27.8 56.7,29L56,45z"/>
+    </group>
+</vector>
