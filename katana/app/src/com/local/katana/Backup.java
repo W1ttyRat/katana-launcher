@@ -16,6 +16,9 @@ final class Backup {
 
     static String write(Context c) throws JSONException {
         HomeStore h = new HomeStore(c);
+        Map<String, ?> hp = c.getSharedPreferences("home", 0).getAll();
+        // a grid picked in Settings waits for the launcher to apply it; if it can't fit, resize changes nothing, like there
+        if (hp.containsKey(SettingsActivity.COLS) && hp.containsKey(SettingsActivity.ROWS)) h.resize((Integer) hp.get(SettingsActivity.COLS), (Integer) hp.get(SettingsActivity.ROWS));
         JSONObject home = h.toJson();
         JSONArray ws = home.getJSONArray("widgets");
         for (int i = 0; i < ws.length(); i++) { // the provider tells on restore whether an id still means the same widget
@@ -23,7 +26,6 @@ final class Backup {
             ws.getJSONArray(i).put(p == null ? "" : p.provider.flattenToString());
         }
         // location and recent apps are left out on purpose: they are private and not part of the layout
-        Map<String, ?> hp = c.getSharedPreferences("home", 0).getAll();
         JSONObject s = new JSONObject();
         for (String k : new String[] { "rim", SettingsActivity.ICON, Slash.SPEED }) s.putOpt(k, hp.get(k));
         for (String k : TOGGLES) s.putOpt(k, hp.get(k));
