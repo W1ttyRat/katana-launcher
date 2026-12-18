@@ -1,4 +1,4 @@
-// Launcher settings: location for the temperature, default home app, battery exemption, icon border and size, home grid size, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
+// Launcher settings: location and unit for the temperature, default home app, battery exemption, icon border and size, home grid size, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -74,7 +74,8 @@ public class SettingsActivity extends Activity {
                     else startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
                 }));
 
-        SharedPreferences hp = getSharedPreferences("home", 0);
+        SharedPreferences hp = getSharedPreferences("home", 0), wp = getSharedPreferences("w", 0);
+        int unit = wp.getInt(HudWidget.UNIT, 0);
         int rim = hp.getInt("rim", 0);
         View swatch = new View(this);
         int c = IconRenderer.SWATCH[rim];
@@ -95,6 +96,13 @@ public class SettingsActivity extends Activity {
                             .setSingleChoiceItems(SIZE_NAMES, at, (d, w) -> { hp.edit().putInt(ICON, SIZES[w]).apply(); d.dismiss(); render(); }));
                 }),
                 gridRow(hp, true), gridRow(hp, false),
+                row(R.drawable.ic_palette, "Temperature unit", HudWidget.UNITS[unit], true, chevron(), () -> Hud.show(Hud.dialog(this)
+                        .setTitle("Temperature unit")
+                        .setSingleChoiceItems(HudWidget.UNITS, unit, (d, w) -> {
+                            wp.edit().putInt(HudWidget.UNIT, w).apply();
+                            ClockWidget.update(this); HudWidget.update(this, HudWidget.WEATHER);
+                            d.dismiss(); render();
+                        }))),
                 toggle(hp, Hud.SCANLINES, hp.getBoolean(Hud.SCANLINES, false), "Scanlines", "Faint lines over the home screen"));
 
         int speed = 0;

@@ -20,6 +20,7 @@ import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Point;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -39,6 +40,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -200,15 +202,7 @@ public class LauncherActivity extends Activity {
         rl.setMargins(0, dp(24), 0, dp(12));
         body.addView(rail, rl);
 
-        search = new EditText(this);
-        search.setHint("Search"); search.setSingleLine(); search.setTextColor(Color.WHITE); search.setHintTextColor(0x99FFFFFF);
-        search.setBackgroundResource(R.drawable.bg_card); search.setPadding(dp(20), 0, dp(20), 0);
-        search.setImeOptions(EditorInfo.IME_ACTION_GO);
-        search.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
-            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
-            @Override public void afterTextChanged(Editable e) { filter(); list.setSelection(0); }
-        });
+        search = searchBox("Search", EditorInfo.IME_ACTION_GO, () -> { filter(); list.setSelection(0); });
         search.setOnEditorActionListener((v, id, e) -> { // enter launches the first match
             if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true; // hardware enter sends down and up
             if (!shown.isEmpty()) { repo.launch(shown.get(0), v); showDrawer(false); }
@@ -220,7 +214,16 @@ public class LauncherActivity extends Activity {
         column.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(52));
         sl.setMargins(dp(16), dp(4), dp(16), dp(12));
-        column.addView(search, sl);
+        ImageView gear = new ImageView(this);
+        gear.setImageResource(R.drawable.ic_settings); gear.setColorFilter(Hud.VIOLET); gear.setScaleType(ImageView.ScaleType.CENTER);
+        gear.setBackgroundResource(R.drawable.bg_card); gear.setContentDescription("Katana settings");
+        gear.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        LinearLayout bar = new LinearLayout(this);
+        bar.addView(search, new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(dp(52), -1);
+        gl.setMarginStart(dp(8));
+        bar.addView(gear, gl);
+        column.addView(bar, sl);
 
         bubble = new TextView(this); // current rail letter while dragging
         bubble.setTextSize(40); bubble.setTextColor(0xFFFF2D8A); bubble.setGravity(Gravity.CENTER);
@@ -405,6 +408,19 @@ public class LauncherActivity extends Activity {
         ((TextView) l.getChildAt(1)).setText(f.name);
         l.setContentDescription("Folder " + f.name);
         return l;
+    }
+
+    private EditText searchBox(String hint, int ime, Runnable changed) {
+        EditText t = new EditText(this);
+        t.setHint(hint); t.setSingleLine(); t.setTextColor(Color.WHITE); t.setHintTextColor(0x99FFFFFF);
+        t.setBackgroundResource(R.drawable.bg_card); t.setPadding(dp(20), 0, dp(20), 0);
+        t.setImeOptions(ime);
+        t.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void afterTextChanged(Editable e) { changed.run(); }
+        });
+        return t;
     }
 
     private void filter() {
@@ -598,20 +614,53 @@ public class LauncherActivity extends Activity {
         List<AppWidgetProviderInfo> ps = widgets.getInstalledProviders();
         String[] names = new String[ps.size()];
         for (int i = 0; i < names.length; i++) {
-            AppWidgetProviderInfo p = ps.get(i); int[] s = cellSize(p);
-            names[i] = p.getActivityInfo().applicationInfo.loadLabel(getPackageManager()) + ": " + p.loadLabel(getPackageManager()) + " (" + s[0] + "x" + s[1] + ")";
+            AppWidgetProviderInfo p = ps.get(i);
+            names[i] = p.getActivityInfo().applicationInfo.loadLabel(getPackageManager()) + ": " + p.loadLabel(getPackageManager());
         }
         Integer[] order = new Integer[names.length];
         for (int i = 0; i < order.length; i++) order[i] = i;
         // Katana's own widgets first, then the rest by name
         java.util.Arrays.sort(order, java.util.Comparator.<Integer, Boolean>comparing(i -> !getPackageName().equals(ps.get(i).provider.getPackageName()))
                 .thenComparing(i -> names[i], String.CASE_INSENSITIVE_ORDER));
-        String[] sorted = new String[names.length];
-        for (int i = 0; i < order.length; i++) sorted[i] = names[order[i]];
-        slashMenu(Hud.show(Hud.dialog(this)
-                .setTitle("Widgets")
-                .setItems(sorted, (d, w) -> addWidget(ps.get(order[w]), cell))
-                ).getWindow().getDecorView(), true);
+        AlertDialog.Builder b = Hud.dialog(this);
+        // the icon stands in for the app name, which screen readers still get
+        ArrayAdapter<Integer> rows = new ArrayAdapter<Integer>(b.getContext(), android.R.layout.select_dialog_item, new ArrayList<>(Arrays.asList(order))) {
+            @Override public View getView(int pos, View old, ViewGroup parent) {
+                TextView t = (TextView) super.getView(pos, old, parent);
+                int i = getItem(pos);
+                AppWidgetProviderInfo p = ps.get(i);
+                int[] s = cellSize(p);
+                String size = " (" + s[0] + "x" + s[1] + ")";
+                t.setText(p.loadLabel(getPackageManager()) + size);
+                t.setContentDescription(names[i] + size);
+                t.setTextSize(16); // same as the other dialogs
+                Drawable icon = p.getActivityInfo().applicationInfo.loadIcon(getPackageManager());
+                icon.setBounds(0, 0, dp(36), dp(36));
+                t.setCompoundDrawablesRelative(icon, null, null, null);
+                t.setCompoundDrawablePadding(dp(16));
+                t.setPaddingRelative(dp(24), dp(8), dp(24), dp(8));
+                return t;
+            }
+        };
+        EditText[] find = new EditText[1];
+        AlertDialog[] dialog = new AlertDialog[1];
+        find[0] = searchBox("Search widgets", EditorInfo.IME_ACTION_DONE, () -> {
+            String q = fold(find[0].getText().toString().trim());
+            rows.setNotifyOnChange(false); rows.clear();
+            for (int i : order) if (fold(names[i]).contains(q)) rows.add(i); // names hold the app name too
+            rows.notifyDataSetChanged();
+            dialog[0].getListView().setSelection(0);
+        });
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(16), dp(16), dp(16), dp(8));
+        box.addView(find[0], new FrameLayout.LayoutParams(-1, dp(52)));
+        // in the title, because a long list pushes a view set with setView off the dialog
+        dialog[0] = Hud.show(b.setCustomTitle(box).setAdapter(rows, (d, i) -> addWidget(ps.get(rows.getItem(i)), cell)));
+        android.view.Window w = dialog[0].getWindow();
+        w.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM); // AlertDialog blocks the keyboard unless setView has a text field
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        w.setGravity(Gravity.TOP); // search stays put while the list shrinks
+        slashMenu(w.getDecorView(), true);
     }
 
     /** Default size in cells: the provider's target size, else enough cells for its minimum size. */

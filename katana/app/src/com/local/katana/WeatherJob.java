@@ -41,7 +41,7 @@ public class WeatherJob extends JobService {
                     h.setConnectTimeout(10000); h.setReadTimeout(10000);
                     try (InputStream in = h.getInputStream()) {
                         JSONObject cur = new JSONObject(new String(in.readAllBytes())).getJSONObject("current");
-                        sp.edit().putString("t", String.valueOf(Math.round(cur.getDouble("temperature_2m")))).putInt("c", cur.optInt("weather_code", -1)).apply();
+                        sp.edit().putString("t", String.valueOf(cur.getDouble("temperature_2m"))).putInt("c", cur.optInt("weather_code", -1)).apply();
                     }
                     ClockWidget.update(this);
                     HudWidget.update(this, HudWidget.WEATHER);

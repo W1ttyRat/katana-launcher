@@ -11,13 +11,13 @@
     <queries>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     </queries>
-    <application android:label="Katana Theme" android:icon="@drawable/iconback">
-        <activity android:name=".SettingsActivity" android:exported="true" android:theme="@style/Katana.Settings">
+    <application android:label="Katana Theme" android:icon="@mipmap/ic_launcher">
+        <activity android:name=".SettingsActivity" android:label="Katana Settings" android:exported="true" android:theme="@style/Katana.Settings">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <intent-filter>
+            <intent-filter android:label="Katana Theme">
                 <action android:name="com.novalauncher.THEME"/>
                 <action android:name="org.adw.launcher.THEMES"/>
                 <category android:name="com.novalauncher.category.CUSTOM_ICON_PICKER"/>

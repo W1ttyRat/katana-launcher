@@ -14,11 +14,11 @@ cd katana; .\gradlew.bat assembleDebug
 adb install -r build\outputs\apk\debug\katana-debug.apk
 ```
 
-- Expect `Success`. "Katana Theme" appears in the app list.
+- Expect `Success`. "Katana Settings" appears with the katana icon in the app list.
 
 ## 2. Set default home
 
-- Open Katana Theme, tap "Default home app", pick Katana.
+- Open Katana Settings, tap "Default home app", pick Katana.
 - Press Home. Expect the Katana home screen over the wallpaper; the Settings row now reads "Katana".
 - Back on the home screen does nothing (it never closes).
 
@@ -33,15 +33,19 @@ adb reboot
 
 ## 4. Widgets
 
-- Long-press empty home space, add "Neon clock". Expect it placed and showing time and temperature.
+- Long-press empty home space, tap "Add widget". Expect each row to show its app's icon, widget name and size, without the app name.
+- Type an app or widget name in the search field above the list. Expect only matches to stay, and a tap to add the right one.
+- Swipe up and tap the gear next to search. Expect Katana Settings to open.
+- Add "Neon clock". Expect it placed and showing time and temperature.
 - Add "Neon analog clock". Expect moving hands.
 - Add a widget from another app (any third-party one). Expect it to bind, or the system permission prompt, then show.
 - Drag a widget to another spot, resize it, remove it. Expect the layout to survive a home restart (`adb shell am force-stop com.local.katana`, then press Home).
 
 ## 5. Weather
 
-- In Katana Theme, turn on location and allow "all the time".
+- In Katana Settings, turn on location and allow "all the time".
 - Expect a temperature on the neon clock within a minute (needs network).
+- Settings > Appearance > Temperature unit: pick each option. Expect the neon clock and HUD weather to switch between °, °C and °F at once, with the number converted for °F.
 - Deny location permanently, tap the location row again. Expect the app settings screen to open.
 
 ## 6. Package install and uninstall
