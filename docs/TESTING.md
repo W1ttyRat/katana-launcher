@@ -63,9 +63,9 @@ Use a small Play Store app as `<pkg>`. `-k` keeps its data; reinstall it from th
 | Date | Build (commit) | Device / OS | Step | Result | Notes |
 |------|----------------|-------------|------|--------|-------|
 | 2026-12-18 | 82c7f15 | Xiaomi 15T (2506BPN68G), Android 16, HyperOS OS3.0.13.0 | 1. Install | Pass | |
-| 2026-12-18 | 82c7f15 | same | 2. Default home | Pass | Katana holds the home role; back key not checked |
+| 2026-12-18 | 82c7f15 | same | 2. Default home | Pass | Katana holds the home role; back key keeps home in front |
 | 2026-12-18 | 82c7f15 | same | 3. Reboot | Pass | Same home, dock and clock widget after unlock, temperature shown |
-| 2026-12-18 | 82c7f15 | same | 4. Widgets | Partial | Placed neon clock survives reboot; add, move, resize and remove not run |
+| 2026-12-18 | 82c7f15 | same | 4. Widgets | Pass | Neon clock survives reboot; neon analog added, moved, resized to 4x2 (kept after force-stop), removed; Translate "Voice" bound without a prompt, removed |
 | 2026-12-18 | 82c7f15 | same | 5. Weather | Pass | Location allowed all the time, 2° shown; permanent denial not rechecked |
-| 2026-12-18 | 82c7f15 | same | 6. Packages | Pass | Translate removed from and restored to the app list live; not on home, so home cell not checked |
+| 2026-12-18 | 82c7f15 | same | 6. Packages | Pass | Translate removed from and restored to the app list live; home cell cleared and refilled live (checked with `pm disable-user` / `pm enable`); menu Uninstall opens the system dialog |
 | 2026-12-18 | 82c7f15 | same | 7. Rotation lock | Pass | Forced landscape over adb (`user_rotation 1`), home stayed portrait |
