@@ -88,7 +88,11 @@ public class HudWidget extends AppWidgetProvider {
             if (f2) sub = charging ? "CHARGING" : "BATTERY";
         } else if (k == WEATHER) {
             SharedPreferences w = c.getSharedPreferences("w", 0);
-            if (f0) main = temperature(w);
+            if (f0) {
+                main = temperature(w);
+                // shortcut: sized so "-10°C" fits the default 2x1 at Large, also when the widget is wider; use the widget's real width if that looks small
+                v.setTextViewTextSize(R.id.hud_main, TypedValue.COMPLEX_UNIT_SP, Math.min(sp, 4f * SP[2] / main.length()));
+            }
             if (f1) sub = condition(w.getInt("c", -1));
         } else {
             String[] n = next(c, f0, f1);
