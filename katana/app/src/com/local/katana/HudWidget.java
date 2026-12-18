@@ -98,6 +98,9 @@ public class HudWidget extends AppWidgetProvider {
             String[] n = next(c, f0, f1);
             main = n[0]; sub = n[1];
         }
+        // the font leaves blank space above and below capitals; at Large that pushed the second line out of a one-row widget
+        float tight = sp == SP[2] && main != null && sub != null ? -0.3f * sp : 0;
+        for (int t : new int[] { R.id.hud_main, R.id.hud_sub }) v.setViewLayoutMargin(t, RemoteViews.MARGIN_TOP, tight, TypedValue.COMPLEX_UNIT_SP);
         text(v, R.id.hud_main, main); text(v, R.id.hud_sub, sub);
         m.updateAppWidget(id, v);
     }
