@@ -1,4 +1,4 @@
-// Launcher settings: location for the temperature, default home app, battery exemption, icon border and blade slash toggles and speed. Opened from the home long-press menu.
+// Launcher settings: location for the temperature, default home app, battery exemption, icon border, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -14,7 +14,6 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.content.res.ColorStateList;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
@@ -79,23 +78,24 @@ public class SettingsActivity extends Activity {
         swatch.setBackground(sw);
         swatch.setLayoutParams(new LinearLayout.LayoutParams(dp(22), dp(22)));
         section("Appearance",
-                row(R.drawable.ic_palette, "Icon border", IconRenderer.STYLES[rim], true, swatch, () -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                row(R.drawable.ic_palette, "Icon border", IconRenderer.STYLES[rim], true, swatch, () -> Hud.show(Hud.dialog(this)
                         .setTitle("Icon border")
                         .setSingleChoiceItems(IconRenderer.STYLES, rim, (d, w) -> { hp.edit().putInt("rim", w).apply(); d.dismiss(); render(); }) // launcher applies it on resume
-                        .show()));
+                        )),
+                toggle(hp, Hud.SCANLINES, hp.getBoolean(Hud.SCANLINES, false), "Scanlines", "Faint lines over the home screen"));
 
         int speed = 0;
         for (int i = 0; i < Slash.MS.length; i++) if (Slash.MS[i] == Slash.ms(this)) speed = i;
         int sel = speed;
         section("Blade slash",
-                toggle(hp, Slash.LIST, "Opening the app list", "Cut wipes the list in"),
-                toggle(hp, Slash.LAUNCH, "Launching an app", "Adds about 150 ms before the app opens"),
-                toggle(hp, Slash.HOME, "Returning home", "Home wipes in after unlock or leaving an app"),
-                toggle(hp, Slash.MENU, "Dialogs and menus", "Long-press and widget menus"),
-                row(R.drawable.ic_palette, "Speed", Slash.SPEEDS[sel], true, chevron(), () -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                toggle(hp, Slash.LIST, Slash.enabled(hp, Slash.LIST), "Opening the app list", "Cut wipes the list in"),
+                toggle(hp, Slash.LAUNCH, Slash.enabled(hp, Slash.LAUNCH), "Launching an app", "Adds about 150 ms before the app opens"),
+                toggle(hp, Slash.HOME, Slash.enabled(hp, Slash.HOME), "Returning home", "Home wipes in after unlock or leaving an app"),
+                toggle(hp, Slash.MENU, Slash.enabled(hp, Slash.MENU), "Dialogs and menus", "Long-press and widget menus"),
+                row(R.drawable.ic_palette, "Speed", Slash.SPEEDS[sel], true, chevron(), () -> Hud.show(Hud.dialog(this)
                         .setTitle("Slash speed")
                         .setSingleChoiceItems(Slash.SPEEDS, sel, (d, w) -> { hp.edit().putInt(Slash.SPEED, Slash.MS[w]).apply(); d.dismiss(); render(); })
-                        .show()));
+                        )));
         if (getSystemService(PowerManager.class).isPowerSaveMode()) {
             TextView off = text("Slashes are paused while power saving is on.", 13, PINK);
             off.setPadding(dp(8), 0, dp(8), dp(16));
@@ -110,7 +110,6 @@ public class SettingsActivity extends Activity {
     /** Header plus rows in one group: outer corners round, inner corners tight, small gaps between rows. */
     private void section(String header, View... rows) {
         TextView h = text(header, 14, VIOLET);
-        h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         h.setPadding(dp(8), dp(8), 0, dp(10));
         list.addView(h);
         float big = dp(24), small = dp(6);
@@ -150,9 +149,8 @@ public class SettingsActivity extends Activity {
         return r;
     }
 
-    /** Row with a switch for one slash place; the default comes from Slash (launch off, the rest on). */
-    private View toggle(SharedPreferences hp, String key, String title, String summary) {
-        boolean on = Slash.enabled(hp, key);
+    /** Row with a switch for a boolean pref that is now on or off. */
+    private View toggle(SharedPreferences hp, String key, boolean on, String title, String summary) {
         android.widget.Switch s = new android.widget.Switch(this);
         s.setChecked(on); s.setClickable(false); s.setFocusable(false); // the whole row toggles
         View r = row(R.drawable.ic_palette, title, summary, true, s, () -> { hp.edit().putBoolean(key, !on).apply(); render(); });

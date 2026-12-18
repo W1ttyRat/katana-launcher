@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Activity and dialog themes: the stock DeviceDefault themes with the bundled HUD font for every TextView. -->
+<resources>
+    <style name="Katana.Home" parent="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
+        <item name="android:fontFamily">@font/space_mono</item>
+    </style>
+    <style name="Katana.Settings" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:fontFamily">@font/space_mono</item>
+    </style>
+    <style name="Katana.Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:fontFamily">@font/space_mono</item>
+    </style>
+</resources>

@@ -66,6 +66,7 @@ public class LauncherActivity extends Activity {
     private GridView list;
     private EditText search;
     private TextView remove, bubble;
+    private View scan; // scanline overlay
     private final List<AppRepo.App> shown = new ArrayList<>(); // app list filtered by the search text
     private boolean drawerOpen, railTouch;
     private PopupMenu menu; // open app menu, its icon, and the drag that moving the finger starts
@@ -105,16 +106,14 @@ public class LauncherActivity extends Activity {
         desk.addView(grid, gp);
 
         dock = new LinearLayout(this);
-        dock.setBackgroundResource(R.drawable.bg_card);
+        dock.setBackground(Hud.frame(this, Hud.VIOLET, 0x660D0E14));
         FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(-1, dp(88), Gravity.BOTTOM);
         kp.setMargins(dp(16), 0, dp(16), dp(12));
         desk.addView(dock, kp);
 
         remove = new TextView(this);
-        remove.setText("Remove"); remove.setTextColor(Color.WHITE); remove.setTextSize(16); remove.setTypeface(null, android.graphics.Typeface.BOLD);
-        android.graphics.drawable.GradientDrawable rb = new android.graphics.drawable.GradientDrawable();
-        rb.setColor(0xFFFF2D8A); rb.setCornerRadius(dp(28)); // solid accent, so it stands apart from the glass tiles
-        remove.setGravity(Gravity.CENTER); remove.setBackground(rb); remove.setAlpha(0.85f);
+        remove.setText("Remove"); remove.setTextColor(Color.WHITE); remove.setTextSize(16); remove.setTypeface(remove.getTypeface(), android.graphics.Typeface.BOLD); // keeps the HUD font
+        remove.setGravity(Gravity.CENTER); remove.setBackground(Hud.frame(this, Hud.PINK, 0xD90D0E14)); remove.setAlpha(0.85f); // pink, so it stands apart from the violet dock
         remove.setVisibility(View.GONE);
         remove.setOnDragListener((v, e) -> {
             Object s = e.getLocalState();
@@ -227,6 +226,9 @@ public class LauncherActivity extends Activity {
         pp.setMargins(dp(16), 0, dp(16), 0);
         folder.addView(panel, pp);
         root.addView(folder, new FrameLayout.LayoutParams(-1, -1));
+        scan = new View(this); // on top of everything; it takes no touches or drags
+        scan.setBackground(Hud.scanlines(this));
+        root.addView(scan, new FrameLayout.LayoutParams(-1, -1));
         filter();
         WindowManager.LayoutParams wl = getWindow().getAttributes();
         // blur on from the start at 1px (invisible): turning it on when the list first opens left the wallpaper sharp on this device
@@ -258,6 +260,7 @@ public class LauncherActivity extends Activity {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeFolder(); showDrawer(false); }
     @Override protected void onStart() {
         super.onStart(); host.startListening();
+        scan.setVisibility(getSharedPreferences("home", 0).getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
         int rim = getSharedPreferences("home", 0).getInt("rim", 0); // may have changed in SettingsActivity
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
     }
@@ -523,9 +526,9 @@ public class LauncherActivity extends Activity {
     }
 
     private void homeMenu(int cell) {
-        slashMenu(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        slashMenu(Hud.show(Hud.dialog(this)
                 .setItems(new String[] { "Add widget", "Settings" }, (d, w) -> { if (w == 0) pickWidget(cell); else startActivity(new Intent(this, SettingsActivity.class)); })
-                .show().getWindow().getDecorView(), true);
+                ).getWindow().getDecorView(), true);
     }
 
     // ---- widgets ----
@@ -544,10 +547,10 @@ public class LauncherActivity extends Activity {
                 .thenComparing(i -> names[i], String.CASE_INSENSITIVE_ORDER));
         String[] sorted = new String[names.length];
         for (int i = 0; i < order.length; i++) sorted[i] = names[order[i]];
-        slashMenu(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        slashMenu(Hud.show(Hud.dialog(this)
                 .setTitle("Widgets")
                 .setItems(sorted, (d, w) -> addWidget(ps.get(order[w]), cell))
-                .show().getWindow().getDecorView(), true);
+                ).getWindow().getDecorView(), true);
     }
 
     /** Default size in cells: the provider's target size, else enough cells for its minimum size. */
@@ -650,13 +653,13 @@ public class LauncherActivity extends Activity {
         String[] items = new String[sizes.size() + 1];
         items[0] = "Remove";
         for (int i = 0; i < sizes.size(); i++) items[i + 1] = "Resize to " + sizes.get(i)[0] + "x" + sizes.get(i)[1];
-        slashMenu(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        slashMenu(Hud.show(Hud.dialog(this)
                 .setTitle(info.loadLabel(getPackageManager()) + " (" + w[2] + "x" + w[3] + ")")
                 .setItems(items, (d, i) -> {
                     if (i == 0) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); }
                     else { w[2] = sizes.get(i - 1)[0]; w[3] = sizes.get(i - 1)[1]; cover(w); }
                     home.save(); buildGrid();
-                }).show().getWindow().getDecorView(), true);
+                })).getWindow().getDecorView(), true);
     }
 
     // ---- app menu ----
@@ -721,7 +724,7 @@ public class LauncherActivity extends Activity {
         });
         l.addView(new ImageView(this), new LinearLayout.LayoutParams(dp(56), dp(56)));
         TextView t = new TextView(this);
-        t.setTextColor(Color.WHITE); t.setTextSize(12); t.setShadowLayer(4, 0, 1, 0xFF0D0E14);
+        t.setTextColor(Color.WHITE); t.setTextSize(11); t.setLetterSpacing(-0.05f); t.setShadowLayer(4, 0, 1, 0xFF0D0E14); // the mono font runs wide; this keeps a gap between neighbours
         t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END); t.setGravity(Gravity.CENTER);
         l.addView(t, new LinearLayout.LayoutParams(dp(72), -2));
         return l;

@@ -70,6 +70,12 @@ adb shell settings put system accelerometer_rotation 1
 
 - While forced to landscape, expect home and the app list to stay portrait. Opened apps still rotate.
 
+## 8. HUD styling
+
+- Expect the monospace HUD font on home labels, the dock, the app list, folders, menus, dialogs and Settings.
+- Expect the dock in a violet frame and the Remove bar in a pink frame, both with angled corner brackets; dialogs on an opaque violet frame.
+- In Settings > Appearance, Scanlines is off on a fresh install. Turn it on, go home: expect faint horizontal lines over the whole screen, and taps, drags and drops still work through them.
+
 ## Results
 
 One row per run. List only steps that failed or need a note.
