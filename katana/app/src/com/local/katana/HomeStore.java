@@ -7,13 +7,16 @@ import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 class HomeStore {
-    static final int DOCK = 4, MAX_PAGES = 9;
+    static final int DOCK = 4, MAX_PAGES = 9, MAX_NAME = 50; // MAX_NAME: letters in a folder name
     private static int latest; // goes up when a backup replaces the saved layout
     private int version = latest;
     int cols = 5, rows = 6, pages = 1, grid = cols * rows; // rows are per page, grid counts the cells of all pages; saved in home.json; change with resize, addPage and removePage
@@ -105,8 +108,9 @@ class HomeStore {
     /**
      * Moves everything onto nc x nr pages: widgets first, at their old page, row and column (shifted in, or moved, if needed; never shrunk),
      * then apps and folders at their old cell, else the first free one from their page on. Changes nothing and returns false if it can't all fit.
+     * Cells of apps not in installed look empty, so they never block the change; they are kept only where room is left.
      */
-    boolean resize(int nc, int nr) {
+    boolean resize(int nc, int nr, Set<String> installed) {
         int size = nc * nr, ng = size * pages;
         boolean[] used = new boolean[ng];
         List<int[]> nw = new ArrayList<>();
@@ -118,9 +122,10 @@ class HomeStore {
         }
         String[] nCells = new String[ng + DOCK];
         System.arraycopy(cells, grid, nCells, ng, DOCK);
-        List<Integer> moved = new ArrayList<>();
+        List<Integer> moved = new ArrayList<>(), gone = new ArrayList<>();
         for (int i = 0; i < grid; i++) {
             if (cells[i] == null) continue;
+            if (!installed.contains(cells[i]) && !folders.containsKey(cells[i])) { gone.add(i); continue; }
             int r = i / cols % rows, c = i % cols, j = i / pageCells() * size + r * nc + c;
             if (r < nr && c < nc && !used[j]) { nCells[j] = cells[i]; used[j] = true; }
             else moved.add(i);
@@ -129,6 +134,10 @@ class HomeStore {
             int at = spot(used, nc, nr, i / pageCells(), 0, 0, 1, 1);
             if (at < 0) return false;
             nCells[at] = cells[i];
+        }
+        for (int i : gone) {
+            int at = spot(used, nc, nr, i / pageCells(), i / cols % rows, i % cols, 1, 1);
+            if (at >= 0) nCells[at] = cells[i];
         }
         cols = nc; rows = nr; grid = ng; cells = nCells; widgets = nw;
         return true;
@@ -156,15 +165,18 @@ class HomeStore {
         return false;
     }
 
-    /** False if the grid is out of range, the cells don't match it, or a widget leaves its page or overlaps another. */
+    /** False if the grid is out of range, the cells don't match it, a widget leaves its page, overlaps another or covers an app, or a widget or folder is there twice. */
     boolean valid() {
         if (cols < 3 || cols > 8 || rows < 3 || rows > 8 || pages < 1 || pages > MAX_PAGES || cells.length != pageCells() * pages + DOCK) return false;
         boolean[] used = new boolean[grid];
+        Set<Object> seen = new HashSet<>(); // widget ids and folder keys
+        for (String s : cells) if (folders.containsKey(s) && !seen.add(s)) return false;
         for (int[] w : widgets) {
+            if (!seen.add(w[0])) return false;
             if (w[1] < 0 || w[1] >= grid || w[2] < 1 || w[3] < 1 || w[2] > cols || w[3] > rows || w[1] % cols + w[2] > cols || w[1] / cols % rows + w[3] > rows) return false;
             for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) {
                 int i = w[1] + r * cols + c;
-                if (used[i]) return false;
+                if (used[i] || cells[i] != null) return false;
                 used[i] = true;
             }
         }
@@ -196,7 +208,10 @@ class HomeStore {
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.getJSONObject(i); JSONArray apps = o.getJSONArray("apps");
             Folder f = new Folder(); f.name = o.getString("name");
-            for (int j = 0; j < apps.length(); j++) f.apps.add(apps.getString(j));
+            if (f.name.length() > MAX_NAME) f.name = f.name.substring(0, MAX_NAME); // drawing a huge name freezes the launcher
+            Set<String> once = new LinkedHashSet<>(); // a repeated app would be drawn every time
+            for (int j = 0; j < apps.length(); j++) once.add(apps.getString(j));
+            f.apps.addAll(once);
             folders.put(o.getString("key"), f);
         }
     }

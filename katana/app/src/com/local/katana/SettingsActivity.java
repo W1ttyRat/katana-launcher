@@ -194,7 +194,7 @@ public class SettingsActivity extends Activity {
                 int lost = Backup.restore(this, new String(b, 0, n, StandardCharsets.UTF_8));
                 ClockWidget.update(this); HudWidget.update(this, HudWidget.WEATHER); // the temperature unit may have changed
                 toast(lost == 0 ? "Layout imported" : "Layout imported, widgets to add again: " + lost);
-            } catch (Exception e) { toast("Import failed, nothing was changed"); } // unreadable, or not a Katana backup
+            } catch (Exception | StackOverflowError e) { toast("Import failed, nothing was changed"); } // unreadable, nested too deeply, or not a Katana backup
         }
     }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
@@ -257,7 +257,7 @@ public class SettingsActivity extends Activity {
                     int n = w + 3;
                     if (n == now) return;
                     int c = cols ? n : nc, r = cols ? nr : n;
-                    if (!h.resize(c, r)) { Hud.show(Hud.dialog(this).setMessage("Not enough room on the home screen for that grid.")); return; } // dry run, never saved
+                    if (!h.resize(c, r, AppRepo.installed(this))) { Hud.show(Hud.dialog(this).setMessage("Not enough room on the home screen for that grid.")); return; } // dry run, never saved
                     hp.edit().putInt(COLS, c).putInt(ROWS, r).apply();
                     render();
                 })));

@@ -58,6 +58,12 @@ class AppRepo {
         Collator col = Collator.getInstance();
         apps.sort((x, y) -> col.compare(x.label, y.label));
     }
+    /** Keys of all launchable apps, for callers without an AppRepo. */
+    static Set<String> installed(Context c) {
+        Set<String> s = new HashSet<>();
+        for (LauncherActivityInfo i : c.getSystemService(LauncherApps.class).getActivityList(null, Process.myUserHandle())) s.add(i.getComponentName().flattenToString());
+        return s;
+    }
     void launch(App a, View from) {
         la.startMainActivity(a.info.getComponentName(), a.info.getUser(), bounds(from), null);
         List<String> l = recent();

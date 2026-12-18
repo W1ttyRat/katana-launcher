@@ -265,6 +265,7 @@ public class LauncherActivity extends Activity {
 
         folderName = new EditText(this); // tap the name to rename; saved when the folder closes
         folderName.setSingleLine(); folderName.setTextColor(Color.WHITE); folderName.setTextSize(18);
+        folderName.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(HomeStore.MAX_NAME) });
         folderName.setGravity(Gravity.CENTER); folderName.setBackground(null); folderName.setImeOptions(EditorInfo.IME_ACTION_DONE);
         folderName.setOnEditorActionListener((v, id, e) -> { hideKeyboard(v); v.clearFocus(); return true; });
         folderGrid = new GridLayout(this);
@@ -326,7 +327,7 @@ public class LauncherActivity extends Activity {
         // SettingsActivity asked for a new grid: move this copy of home (the only writer), then rebuild everything for the new grid or icon size
         int nc = hp.getInt(SettingsActivity.COLS, home.cols), nr = hp.getInt(SettingsActivity.ROWS, home.rows);
         if (nc != home.cols || nr != home.rows) {
-            if (home.resize(nc, nr)) home.save(); else Toast.makeText(this, "Not enough room on the home screen for that grid", Toast.LENGTH_SHORT).show();
+            if (home.resize(nc, nr, repo.byKey.keySet())) home.save(); else Toast.makeText(this, "Not enough room on the home screen for that grid", Toast.LENGTH_SHORT).show();
             hp.edit().remove(SettingsActivity.COLS).remove(SettingsActivity.ROWS).apply();
             recreate(); return;
         }
