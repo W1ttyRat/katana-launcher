@@ -226,7 +226,7 @@ public class LauncherActivity extends Activity {
         rl.setMargins(0, dp(24), 0, dp(12));
         body.addView(rail, rl);
 
-        search = searchBox("Search", EditorInfo.IME_ACTION_GO, () -> { filter(); list.setSelection(0); });
+        search = searchBox("Search", EditorInfo.IME_ACTION_GO, () -> { filter(); list.setAdapter(drawerAdapter); }); // back to the top; setSelection loses to the position GridView restores after a data change
         search.setOnEditorActionListener((v, id, e) -> { // enter launches the first match
             if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true; // hardware enter sends down and up
             if (!shown.isEmpty()) { repo.launch(shown.get(0), v); showDrawer(false); }
@@ -352,7 +352,7 @@ public class LauncherActivity extends Activity {
         blur(show);
         desk.animate().alpha(show ? 0 : 1).setDuration(200);
         if (show) {
-            search.setText(""); list.setSelection(0);
+            search.setText(""); // also scrolls to the top
             drawer.setVisibility(View.VISIBLE);
             if (Slash.on(this, Slash.LIST)) {
                 drawer.animate().cancel(); drawer.setAlpha(1); drawer.setTranslationY(0); // a cancelled close leaves the list faded and low
@@ -494,8 +494,8 @@ public class LauncherActivity extends Activity {
     }
 
     /** Lowercase without accents, so "ecran" finds "Écran" and É files under E on the rail. */
-    private static String fold(String s) {
-        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
+    static String fold(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT); // the phone's language may not turn I into i, like Turkish
     }
 
     /** First shown app under rail letter k, else the first under a later letter. Exact match first: some locales sort Z before T. */

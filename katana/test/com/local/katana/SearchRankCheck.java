@@ -11,4 +11,10 @@ public class SearchRankCheck {
         assertEquals(3, LauncherActivity.rank("clock", "ma"));
         assertEquals(0, LauncherActivity.rank("clock", "")); // no search: everything, A-Z
     }
+    @Test public void foldIgnoresThePhoneLanguage() {
+        java.util.Locale old = java.util.Locale.getDefault();
+        java.util.Locale.setDefault(new java.util.Locale("tr"));
+        try { assertEquals("instagram", LauncherActivity.fold("Instagram")); } finally { java.util.Locale.setDefault(old); }
+        assertEquals("ecran", LauncherActivity.fold("\u00c9cran"));
+    }
 }
