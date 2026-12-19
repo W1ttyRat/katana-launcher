@@ -29,6 +29,7 @@ final class Backup {
         JSONObject s = new JSONObject();
         for (String k : new String[] { "rim", SettingsActivity.ICON, Slash.SPEED, Theme.ACCENT, Theme.GLOW, Theme.GLASS, Theme.CORNERS }) s.putOpt(k, hp.get(k));
         for (String k : TOGGLES) s.putOpt(k, hp.get(k));
+        for (String k : Slash.CUTS) s.putOpt(k, hp.get(k));
         s.put(AppRepo.HIDDEN, new JSONArray(AppRepo.hidden(c)));
         s.put(HudWidget.UNIT, c.getSharedPreferences("w", 0).getInt(HudWidget.UNIT, 0));
         return new JSONObject().put("katana", 1).put("home", home).put("folders", h.foldersJson()).put("settings", s).toString(1);
@@ -57,6 +58,7 @@ final class Backup {
         for (String k : new String[] { Theme.ACCENT, Theme.GLOW }) if (s.has(k)) e.putInt(k, s.getInt(k)); else e.remove(k); // any color is fine, Theme keeps it readable
         choice(e, s, SettingsActivity.ICON, SettingsActivity.SIZES); choice(e, s, Slash.SPEED, Slash.MS);
         for (String k : TOGGLES) if (s.has(k)) e.putBoolean(k, s.getBoolean(k)); else e.remove(k);
+        for (String k : Slash.CUTS) if (s.has(k)) e.putString(k, s.getString(k)); else e.remove(k); // one that leads nowhere only shows a message
         Set<String> hidden = new HashSet<>();
         for (int i = 0; i < s.getJSONArray(AppRepo.HIDDEN).length(); i++) hidden.add(s.getJSONArray(AppRepo.HIDDEN).getString(i));
         e.putStringSet(AppRepo.HIDDEN, hidden);

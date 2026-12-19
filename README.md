@@ -24,6 +24,7 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
 - **Themes:** change the accent and glow color, take both from the wallpaper, and set glass opacity and corner shape. One tap resets it all.
 - **Blade slash:** a fast glowing cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed is adjustable.
+- **Cut gestures:** draw a quick diagonal cut across the home screen to open an app, an app shortcut or a folder. Each of the four directions is set in Settings.
 - **Scanlines:** optional faint lines over the home screen, off by default.
 
 ## Widgets

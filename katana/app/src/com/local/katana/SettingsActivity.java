@@ -1,4 +1,4 @@
-// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
+// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, blade slash toggles and speed, and what a cut across the home screen does. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -10,6 +10,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
 import android.location.Location;
 import android.location.LocationManager;
 import android.net.Uri;
@@ -35,10 +36,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 public class SettingsActivity extends Activity {
     private LinearLayout list;
+    private AppRepo repo;
 
     static final String ICON = "icon", COLS = "cols", ROWS = "rows"; // icon size in dp; requested grid, applied and cleared by the launcher
     static final int[] SIZES = { 48, 56, 64, 72 };
@@ -54,6 +60,7 @@ public class SettingsActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setNavigationBarColor(BG);
+        repo = new AppRepo(this, this::render);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         ScrollView sv = new ScrollView(this);
@@ -69,6 +76,7 @@ public class SettingsActivity extends Activity {
         if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) onCoarse();
     }
 
+    @Override protected void onDestroy() { repo.close(); super.onDestroy(); }
     @Override protected void onResume() { super.onResume(); render(); } // statuses change in system screens
 
     private void render() {
@@ -170,9 +178,47 @@ public class SettingsActivity extends Activity {
             list.addView(off);
         }
 
+        HomeStore store = new HomeStore(this);
+        View[] cuts = new View[Slash.CUTS.length];
+        for (int i = 0; i < cuts.length; i++) cuts[i] = cutRow(hp, store, i);
+        section("Cut gestures", cuts);
+        TextView hint = text("Draw a quick diagonal cut across the home screen to run its action.", 13, SUB);
+        hint.setPadding(dp(8), 0, dp(8), 0);
+        list.addView(hint);
+
         TextView note = text("To use Katana icons in Nova, open Nova Settings > Look & feel > Icon style > Icon theme and pick Katana Theme.", 13, SUB);
         note.setPadding(dp(8), dp(24), dp(8), 0); note.setAlpha(0.7f);
         list.addView(note);
+    }
+
+    /** What a cut in direction i does: nothing, or an app, one of its shortcuts, or a folder. */
+    private View cutRow(SharedPreferences hp, HomeStore store, int i) {
+        String key = Slash.CUTS[i], now = hp.getString(key, null), label = now == null ? "Not set" : cutLabel(store, now);
+        return row(R.drawable.ic_palette, Slash.CUT_NAMES[i], label == null ? "Unavailable, tap to set again" : label, label != null, chevron(), () -> {
+            List<String> names = new ArrayList<>(), keys = new ArrayList<>();
+            names.add("Nothing"); keys.add(null);
+            for (Map.Entry<String, HomeStore.Folder> f : store.folders.entrySet()) { names.add("Folder: " + f.getValue().name); keys.add(f.getKey()); }
+            int first = keys.size();
+            for (AppRepo.App a : repo.apps) { names.add(a.label); keys.add(a.key); }
+            Hud.show(Hud.dialog(this).setTitle("Cut " + Slash.CUT_NAMES[i].toLowerCase(Locale.ROOT)).setItems(names.toArray(new String[0]), (d, w) -> {
+                AppRepo.App a = w < first ? null : repo.byKey.get(keys.get(w)); // null too if uninstalled meanwhile
+                List<ShortcutInfo> sc = a == null ? Collections.emptyList() : repo.shortcuts(a);
+                if (sc.isEmpty()) { setCut(hp, key, keys.get(w)); return; }
+                String[] items = new String[sc.size() + 1];
+                items[0] = "Open " + a.label;
+                for (int k = 0; k < sc.size(); k++) items[k + 1] = sc.get(k).getShortLabel().toString();
+                Hud.show(Hud.dialog(this).setTitle(a.label).setItems(items, (d2, k) ->
+                        setCut(hp, key, k == 0 ? a.key : Slash.SHORTCUT + sc.get(k - 1).getPackage() + "/" + sc.get(k - 1).getId())));
+            }));
+        });
+    }
+    private void setCut(SharedPreferences hp, String key, String action) { hp.edit().putString(key, action).apply(); render(); } // null clears it
+    /** Name of a cut's app, shortcut or folder, or null if it is gone. */
+    private String cutLabel(HomeStore store, String action) {
+        if (action.startsWith(Slash.SHORTCUT)) return repo.shortcutLabel(action.substring(Slash.SHORTCUT.length()));
+        HomeStore.Folder f = store.folders.get(action);
+        AppRepo.App a = repo.byKey.get(action);
+        return f != null ? "Folder: " + f.name : a != null ? a.label : null;
     }
 
     /** Hidden apps that are installed, key to label. */

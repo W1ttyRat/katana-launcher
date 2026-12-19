@@ -1,4 +1,4 @@
-// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets.
+// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets, a diagonal cut across the home screen runs the action set for its direction.
 package com.local.katana;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -91,6 +91,9 @@ public class LauncherActivity extends Activity {
     private float downX, downY;
     private BaseAdapter drawerAdapter;
     private GestureDetector gestures;
+    private float cutX, cutY; // where the finger went down
+    private boolean mayCut, cutting; // this touch can still become a cut; it is one, and nothing else gets it
+    private Slash.Blade blade; // follows the cut; null in power saving
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
     private AlertDialog dialog; // last one opened, see show
     private boolean dragging;
@@ -331,7 +334,47 @@ public class LauncherActivity extends Activity {
         });
     }
 
-    @Override public boolean dispatchTouchEvent(MotionEvent e) { gestures.onTouchEvent(e); return super.dispatchTouchEvent(e); }
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (cut(e)) return true;
+        gestures.onTouchEvent(e); return super.dispatchTouchEvent(e);
+    }
+
+    /** Turns a quick diagonal stroke on the home screen into a cut if its direction has an action, which runs when the finger lifts. True while the touch belongs to a cut. */
+    private boolean cut(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            mayCut = !drawerOpen && folderKey == null && menu == null; cutting = false;
+            cutX = e.getX(); cutY = e.getY();
+            return false;
+        }
+        if (a == MotionEvent.ACTION_POINTER_DOWN || a == MotionEvent.ACTION_CANCEL) mayCut = false;
+        // a finger held that long may have opened a menu or started a drag
+        if (!cutting && (menu != null || dragging || e.getEventTime() - e.getDownTime() > ViewConfiguration.getLongPressTimeout())) mayCut = false;
+        int dir = mayCut ? Slash.direction(e.getX() - cutX, e.getY() - cutY, dp(96)) : -1;
+        String action = dir < 0 ? null : getSharedPreferences("home", 0).getString(Slash.CUTS[dir], null);
+        if (!cutting) {
+            if (action == null) return false;
+            cutting = true;
+            MotionEvent c = MotionEvent.obtain(e); c.setAction(MotionEvent.ACTION_CANCEL); // the page settles back and the icon under the finger is not tapped
+            gestures.onTouchEvent(c); super.dispatchTouchEvent(c); c.recycle();
+            blade = getSystemService(android.os.PowerManager.class).isPowerSaveMode() ? null : new Slash.Blade(getWindow().getDecorView());
+        }
+        if (blade != null && mayCut) blade.follow(cutX, cutY, e.getX(), e.getY());
+        if (a == MotionEvent.ACTION_UP || !mayCut) {
+            if (blade != null) { if (action != null) blade.burst(Slash.ms(this)); else blade.remove(); } // bent or drawn back: no action
+            blade = null;
+            if (action != null) runCut(action);
+        }
+        return true;
+    }
+
+    private void runCut(String action) {
+        AppRepo.App a = repo.byKey.get(action);
+        if (a != null) repo.launch(a, desk);
+        else if (home.folders.containsKey(action)) openFolder(action);
+        else if (action.startsWith(Slash.SHORTCUT)) repo.startShortcut(action.substring(Slash.SHORTCUT.length()), desk);
+        else Toast.makeText(this, "No longer there, set this cut again in Settings", Toast.LENGTH_SHORT).show();
+    }
     @Override public void onBackPressed() { closeFolder(); showDrawer(false); } // home screen never finishes on back
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);

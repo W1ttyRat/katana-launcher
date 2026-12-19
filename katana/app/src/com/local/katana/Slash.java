@@ -1,4 +1,4 @@
-// Blade slash, game style: a glowing cut strikes through the middle of a view at a slight angle, sparks burst off it, and the view splits open from the cut. Settings per place and speed live in the "home" prefs.
+// Blade slash, game style: a glowing cut strikes through the middle of a view at a slight angle, sparks burst off it, and the view splits open from the cut. Settings per place and speed live in the "home" prefs. Also the blade that follows a finger cutting across the home screen, and the directions such a cut can have.
 package com.local.katana;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -21,6 +21,9 @@ class Slash {
     static final String LIST = "slashList", LAUNCH = "slashLaunch", HOME = "slashHome", MENU = "slashMenu", SPEED = "slashMs";
     static final String[] SPEEDS = { "Fast (150 ms)", "Normal (250 ms)", "Slow (400 ms)" };
     static final int[] MS = { 150, 250, 400 };
+    static final String[] CUTS = { "cutUpLeft", "cutUpRight", "cutDownLeft", "cutDownRight" }; // prefs, by direction(): an app key, a folder key, or SHORTCUT + package/id
+    static final String[] CUT_NAMES = { "Up and left", "Up and right", "Down and left", "Down and right" };
+    static final String SHORTCUT = "shortcut:";
     private static final float STRIKE = 0.35f; // share of the time the cut takes to cross; the rest opens the view
     private static final int SPARKS = 14;
     private static final Random RNG = new Random();
@@ -34,6 +37,77 @@ class Slash {
     static boolean enabled(SharedPreferences p, String place) { return p.getBoolean(place, !LAUNCH.equals(place)); }
     static int ms(Context c) { return c.getSharedPreferences("home", 0).getInt(SPEED, 250); }
 
+    /** Index in CUTS for a finger that moved by dx, dy, or -1 if it is shorter than min or not diagonal: page swipes are flatter, the app list swipe is steeper. */
+    static int direction(float dx, float dy, float min) {
+        float x = Math.abs(dx), y = Math.abs(dy);
+        if (Math.hypot(x, y) < min || y < 0.65f * x || y > (dy < 0 ? 1.5f : 2.5f) * x) return -1; // 33 to 56 degrees up; down has no gesture of its own, so to 68
+        return (dy < 0 ? 0 : 2) + (dx < 0 ? 0 : 1);
+    }
+
+    /** The glowing cut from (sx, sy) to (hx, hy) in v's overlay, and the sparks and flash as open goes from 0 to 1. */
+    static class Blade extends Drawable {
+        private final View v;
+        private final float d;
+        private final Theme th;
+        private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG), core = new Paint(Paint.ANTI_ALIAS_FLAG), sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float[] spark = new float[SPARKS * 4]; // per spark: place along the cut (-1..1), side (+-1), reach (0..1), length (0..1)
+        private float sx, sy, hx, hy, r, open; // r: half the length of the whole cut
+        Blade(View v) {
+            this.v = v; d = v.getResources().getDisplayMetrics().density; th = Theme.now(v.getContext());
+            for (int i = 0; i < SPARKS; i++) {
+                spark[i * 4] = RNG.nextFloat() * 1.6f - 0.8f; spark[i * 4 + 1] = RNG.nextBoolean() ? 1 : -1;
+                spark[i * 4 + 2] = 0.15f + RNG.nextFloat() * 0.35f; spark[i * 4 + 3] = 0.3f + RNG.nextFloat() * 0.7f;
+            }
+            core.setColor(0xFFFFFFFF); core.setShadowLayer(10 * d, 0, 0, th.glow); // white-hot edge with a glow
+            sp.setStrokeCap(Paint.Cap.ROUND); sp.setStrokeWidth(2 * d); sp.setShadowLayer(4 * d, 0, 0, th.glow);
+            v.getOverlay().add(this);
+        }
+        void set(float sx, float sy, float hx, float hy, float r, float open) {
+            this.sx = sx; this.sy = sy; this.hx = hx; this.hy = hy; this.r = r; this.open = open;
+            setBounds(0, 0, v.getWidth(), v.getHeight());
+            v.invalidate();
+        }
+        /** Follows the finger. */
+        void follow(float sx, float sy, float hx, float hy) { set(sx, sy, hx, hy, (float) Math.hypot(hx - sx, hy - sy) / 2, 0); }
+        void remove() { v.getOverlay().remove(this); }
+        /** The finger is up: sparks fly and the cut fades within ms, then it is gone. */
+        void burst(long ms) {
+            long[] start = { 0 };
+            Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
+                @Override public void doFrame(long now) {
+                    if (start[0] == 0) start[0] = now;
+                    float t = (now - start[0]) / 1e6f / ms;
+                    if (t >= 1) { remove(); return; }
+                    set(sx, sy, hx, hy, r, t);
+                    Choreographer.getInstance().postFrameCallback(this);
+                }
+            });
+        }
+        @Override public void draw(Canvas c) {
+            float len = (float) Math.hypot(hx - sx, hy - sy);
+            if (len == 0) return;
+            float ux = (hx - sx) / len, uy = (hy - sy) / len, nx = -uy, ny = ux, cx = (sx + hx) / 2, cy = (sy + hy) / 2, fade = 1 - out(open);
+            float thick = Math.min(9 * d, r / 5) * (0.3f + 0.7f * fade);
+            if (open > 0 && open < 0.25f) c.drawColor(((int) (70 * (1 - open / 0.25f)) << 24) | 0xFFFFFF); // impact flash
+            if (fade > 0.02f) {
+                glow.setShader(new LinearGradient(sx, sy, hx, hy, Theme.alpha(th.accent, 0), th.glow, Shader.TileMode.CLAMP));
+                glow.setAlpha((int) (200 * fade)); core.setAlpha((int) (255 * fade));
+                c.drawPath(crescent(sx, sy, hx, hy, nx, ny, thick * 2.5f), glow);
+                c.drawPath(crescent(sx, sy, hx, hy, nx, ny, thick), core);
+            }
+            if (open > 0) for (int i = 0; i < SPARKS; i++) { // sparks fly off both sides of the cut and fade
+                float q = out(open), side = spark[i * 4 + 1], reach = spark[i * 4 + 2] * r * q, l = spark[i * 4 + 3] * r * 0.15f * (1 - q);
+                float bx = cx + ux * spark[i * 4] * r, by = cy + uy * spark[i * 4] * r;
+                float px = bx + nx * side * reach, py = by + ny * side * reach;
+                sp.setColor(i % 3 == 0 ? 0xFFFFFFFF : th.glow); sp.setAlpha((int) (255 * (1 - open)));
+                c.drawLine(px, py, px - nx * side * l, py - ny * side * l, sp);
+            }
+        }
+        @Override public void setAlpha(int x) {}
+        @Override public void setColorFilter(ColorFilter f) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
     /** Plays the slash over v. With clip, v stays hidden but for the glowing cut, then opens outward from it. end may be null. */
     static void play(View v, long ms, boolean clip, Runnable end) {
         Runnable old = running.get(v);
@@ -43,42 +117,8 @@ class Slash {
         double a = Math.toRadians(20 + RNG.nextInt(16)) * (RNG.nextBoolean() ? 1 : -1);
         float sign = RNG.nextBoolean() ? 1 : -1;
         float ux = (float) Math.cos(a) * sign, uy = (float) Math.sin(a) * sign, nx = -uy, ny = ux; // u along the cut, n across it
-        float[] spark = new float[SPARKS * 4]; // per spark: place along the cut (-1..1), side (+-1), reach (0..1), length (0..1)
-        for (int i = 0; i < SPARKS; i++) {
-            spark[i * 4] = RNG.nextFloat() * 1.6f - 0.8f; spark[i * 4 + 1] = RNG.nextBoolean() ? 1 : -1;
-            spark[i * 4 + 2] = 0.15f + RNG.nextFloat() * 0.35f; spark[i * 4 + 3] = 0.3f + RNG.nextFloat() * 0.7f;
-        }
         float[] t = { 0 };
-        Theme th = Theme.now(v.getContext());
-        Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG), core = new Paint(Paint.ANTI_ALIAS_FLAG), sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        core.setColor(0xFFFFFFFF); core.setShadowLayer(10 * d, 0, 0, th.glow); // white-hot edge with a glow
-        sp.setStrokeCap(Paint.Cap.ROUND); sp.setStrokeWidth(2 * d); sp.setShadowLayer(4 * d, 0, 0, th.glow);
-        Drawable blade = new Drawable() {
-            @Override public void draw(Canvas c) {
-                float w = v.getWidth(), h = v.getHeight(), r = (float) Math.hypot(w, h) / 2, cx = w / 2, cy = h / 2;
-                float sx = cx - ux * r, sy = cy - uy * r, head = 2 * r * strike(t[0]);
-                float open = t[0] <= STRIKE ? 0 : (t[0] - STRIKE) / (1 - STRIKE), fade = 1 - out(open);
-                float thick = Math.min(9 * d, r / 5) * (0.3f + 0.7f * fade);
-                if (open > 0 && open < 0.25f) c.drawColor(((int) (70 * (1 - open / 0.25f)) << 24) | 0xFFFFFF); // impact flash
-                if (fade > 0.02f) {
-                    float hx = sx + ux * head, hy = sy + uy * head;
-                    glow.setShader(new LinearGradient(sx, sy, hx, hy, Theme.alpha(th.accent, 0), th.glow, Shader.TileMode.CLAMP));
-                    glow.setAlpha((int) (200 * fade)); core.setAlpha((int) (255 * fade));
-                    c.drawPath(crescent(sx, sy, hx, hy, nx, ny, thick * 2.5f), glow);
-                    c.drawPath(crescent(sx, sy, hx, hy, nx, ny, thick), core);
-                }
-                if (open > 0) for (int i = 0; i < SPARKS; i++) { // sparks fly off both sides of the cut and fade
-                    float q = out(open), side = spark[i * 4 + 1], reach = spark[i * 4 + 2] * r * q, len = spark[i * 4 + 3] * r * 0.15f * (1 - q);
-                    float bx = cx + ux * spark[i * 4] * r, by = cy + uy * spark[i * 4] * r;
-                    float px = bx + nx * side * reach, py = by + ny * side * reach;
-                    sp.setColor(i % 3 == 0 ? 0xFFFFFFFF : th.glow); sp.setAlpha((int) (255 * (1 - open)));
-                    c.drawLine(px, py, px - nx * side * len, py - ny * side * len, sp);
-                }
-            }
-            @Override public void setAlpha(int x) {}
-            @Override public void setColorFilter(ColorFilter f) {}
-            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-        };
+        Blade blade = new Blade(v);
         ViewOutlineProvider oldOutline = v.getOutlineProvider();
         boolean oldClip = v.getClipToOutline();
         if (clip) {
@@ -94,23 +134,22 @@ class Slash {
             Outline probe = new Outline(); probe.setPath(band(1, 1, 0, 0, 1, 0, 0, 1, 1, 1));
             v.setClipToOutline(probe.canClip()); // path clipping needs Android 13; older devices get the cut over the view
         }
-        v.getOverlay().add(blade);
         long[] start = { 0 };
         // frame callbacks instead of ValueAnimator, which the system animation scale would cut to nothing
         Choreographer.FrameCallback[] tick = new Choreographer.FrameCallback[1];
         Runnable finish = () -> {
             Choreographer.getInstance().removeFrameCallback(tick[0]);
             running.remove(v);
-            v.getOverlay().remove(blade);
+            blade.remove();
             if (clip) { v.setOutlineProvider(oldOutline); v.setClipToOutline(oldClip); }
             if (end != null) end.run();
         };
         tick[0] = now -> {
             if (start[0] == 0) start[0] = now;
             t[0] = Math.min(1, (now - start[0]) / 1e6f / ms);
-            blade.setBounds(0, 0, v.getWidth(), v.getHeight());
+            float w = v.getWidth(), h = v.getHeight(), r = (float) Math.hypot(w, h) / 2, sx = w / 2 - ux * r, sy = h / 2 - uy * r, head = 2 * r * strike(t[0]);
             if (clip) v.invalidateOutline();
-            v.invalidate();
+            blade.set(sx, sy, sx + ux * head, sy + uy * head, r, t[0] <= STRIKE ? 0 : (t[0] - STRIKE) / (1 - STRIKE));
             if (t[0] < 1) Choreographer.getInstance().postFrameCallback(tick[0]);
             else finish.run();
         };
