@@ -12,6 +12,7 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
@@ -23,8 +24,9 @@ import java.util.concurrent.Executors;
 class IconRenderer {
     private static final int SIZE = 192, INSET = 4, RADIUS = 48; // match tools/make_icons.py
     static final String[] STYLES = {"White hairline", "Single accent", "Rim from app color", "Top edge only", "Glass tinted by app color", "Red accent, sharp"};
-    static final int ACCENT = 0xFF8F86FF, RED = 0xFFE8174F, APP = 0;
-    static final int[] SWATCH = {0xFFFFFFFF, ACCENT, APP, 0x99FFFFFF, APP, RED}; // Settings swatch per style
+    static final int RED = 0xFFE8174F, APP = 0;
+    static int swatch(int style, Theme t) { return new int[] {0xFFFFFFFF, t.accent, APP, 0x99FFFFFF, APP, RED}[style]; } // for Settings
+    private final Theme theme; // fixed for this renderer, the launcher makes a new one when the theme changes
     volatile int style;
     private final Context c;
     private final File dir;
@@ -33,19 +35,25 @@ class IconRenderer {
     };
     private final ExecutorService pool = Executors.newFixedThreadPool(2);
     private final Handler main = new Handler(Looper.getMainLooper());
-    private Drawable back, upon, gloss;
+    private Drawable gloss;
     IconRenderer(Context c) {
         this.c = c; dir = new File(c.getCacheDir(), "icons"); dir.mkdirs();
-        style = c.getSharedPreferences("home", 0).getInt("rim", 0);
+        style = c.getSharedPreferences("home", 0).getInt("rim", 0); theme = Theme.now(c);
+        prune(style);
     }
 
     void setStyle(int s) {
         style = s;
         c.getSharedPreferences("home", 0).edit().putInt("rim", s).apply();
         mem.evictAll();
-        pool.execute(() -> { // drop other styles' files; dir is gone after "Clear cache"
+        prune(s);
+    }
+    private String prefix(int s) { return s + "_" + theme.id + "_"; }
+    /** Drops cached files of other styles and themes. */
+    private void prune(int s) {
+        pool.execute(() -> { // dir is gone after "Clear cache"
             File[] fs = dir.listFiles();
-            if (fs != null) for (File f : fs) if (!f.getName().startsWith(s + "_")) f.delete();
+            if (fs != null) for (File f : fs) if (!f.getName().startsWith(prefix(s))) f.delete();
         });
     }
     /** Drops in-memory icons so changed apps re-check their disk cache. */
@@ -65,7 +73,7 @@ class IconRenderer {
     }
     private Bitmap get(AppRepo.App a) {
         int s = style;
-        File f = new File(dir, s + "_" + a.key.replace('/', '_') + ".png");
+        File f = new File(dir, prefix(s) + a.key.replace('/', '_') + ".png");
         long stamp = Math.max(updated(a.info.getComponentName().getPackageName()), updated(c.getPackageName()));
         Bitmap b = f.lastModified() > stamp ? BitmapFactory.decodeFile(f.getPath()) : null;
         if (b == null) {
@@ -79,11 +87,13 @@ class IconRenderer {
         try { return c.getPackageManager().getPackageInfo(pkg, 0).lastUpdateTime; } catch (PackageManager.NameNotFoundException e) { return 0; }
     }
     private synchronized Bitmap render(Drawable icon, int s) {
-        if (back == null) { back = c.getDrawable(R.drawable.iconback); upon = c.getDrawable(R.drawable.iconupon); gloss = c.getDrawable(R.drawable.icongloss); }
+        if (gloss == null) gloss = c.getDrawable(R.drawable.icongloss);
         int app = s == 2 || s == 4 ? appColor(icon) : 0;
         Bitmap b = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
-        back.setBounds(0, 0, SIZE, SIZE); back.draw(cv);
+        int glass = theme.glass(0xEE);
+        GradientDrawable back = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { Theme.alpha(0x262730, glass >>> 24), glass }); // iconback.png, with the theme's opacity and corners
+        back.setCornerRadius(radius()); back.setBounds(INSET, INSET, SIZE - INSET, SIZE - INSET); back.draw(cv);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         if (s == 4) { // tint only the glass tile
             p.setColor(app & 0x00FFFFFF | 0x47000000); p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
@@ -91,10 +101,10 @@ class IconRenderer {
         }
         int inset = Math.round(SIZE * (1 - 0.62f) / 2); // appfilter scale factor
         icon.setBounds(inset, inset, SIZE - inset, SIZE - inset); icon.draw(cv); // adaptive icons draw masked, legacy as-is
-        Drawable top = s == 0 ? upon : gloss; // upon is gloss plus the white hairline, same as the icon pack
-        top.setBounds(0, 0, SIZE, SIZE); top.draw(cv);
+        gloss.setBounds(0, 0, SIZE, SIZE); gloss.draw(cv);
         switch (s) {
-            case 1: rim(cv, p, ACCENT, 3); break;
+            case 0: rim(cv, p, 0x73FFFFFF, 2); break; // same as iconupon.png in the icon pack
+            case 1: rim(cv, p, theme.accent, 3); break;
             case 2: rim(cv, p, app, 3); break;
             case 3: case 4: // light catching the top edge, fading out by 40% height
                 p.setShader(new LinearGradient(0, INSET, 0, SIZE * 0.4f, 0xB3FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
@@ -103,10 +113,11 @@ class IconRenderer {
         }
         return b;
     }
-    private static void rim(Canvas cv, Paint p, int color, float w) {
+    private int radius() { return theme.corners == Theme.SHARP ? 8 : RADIUS; }
+    private void rim(Canvas cv, Paint p, int color, float w) {
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(w); p.setColor(color);
         float o = INSET + w / 2;
-        cv.drawRoundRect(new RectF(o, o, SIZE - o, SIZE - o), RADIUS - w / 2, RADIUS - w / 2, p);
+        cv.drawRoundRect(new RectF(o, o, SIZE - o, SIZE - o), radius() - w / 2, radius() - w / 2, p);
     }
     private static int appColor(Drawable icon) {
         int n = 24;

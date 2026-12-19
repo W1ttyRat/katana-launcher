@@ -1,23 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shared layout of the HUD readout widgets; HudWidget shows the views a widget kind and its fields need. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hud_root"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:background="@drawable/bg_hud">
-    <TextClock android:id="@+id/hud_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"
-        android:format24Hour="HH:mm" android:format12Hour="h:mm" android:textSize="34sp" android:textColor="#E8E6FF"
-        android:fontFamily="@font/space_mono" android:includeFontPadding="false" android:shadowColor="#FF8F86FF" android:shadowRadius="14"/>
-    <TextClock android:id="@+id/hud_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"
-        android:format24Hour="EEE d MMM" android:format12Hour="EEE d MMM" android:textAllCaps="true" android:textSize="14sp" android:textColor="#8F86FF"
-        android:fontFamily="@font/space_mono" android:letterSpacing="0.1"/>
-    <ViewFlipper android:id="@+id/hud_bar" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="2dp"
-        android:visibility="gone" android:autoStart="true" android:flipInterval="700">
-        <ImageView android:id="@+id/hud_bar_a" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-        <ImageView android:id="@+id/hud_bar_b" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-    </ViewFlipper>
-    <TextView android:id="@+id/hud_main" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--"
-        android:textSize="34sp" android:textColor="#E8E6FF" android:fontFamily="@font/space_mono" android:includeFontPadding="false"
-        android:shadowColor="#FF8F86FF" android:shadowRadius="14" android:maxLines="1"/>
-    <TextView android:id="@+id/hud_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"
-        android:textSize="14sp" android:textColor="#8F86FF" android:fontFamily="@font/space_mono" android:letterSpacing="0.1"
-        android:maxLines="1" android:ellipsize="end"/>
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:theme="@style/Glow.Neon">
+    <include layout="@layout/hud_body"/>
+</FrameLayout>

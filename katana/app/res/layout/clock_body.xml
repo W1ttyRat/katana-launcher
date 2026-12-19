@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Content of the neon clock. Theme.panel replaces the default glass in panel and edge. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:id="@+id/panel" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:clipToOutline="true" android:src="@drawable/bg_card"/>
+    <ImageView android:id="@+id/edge" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical"
+        android:padding="20dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom">
+        <TextClock android:id="@+id/clock_time" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+            android:maxLines="1" android:textSize="54sp" android:textColor="#E8E6FF" android:fontFamily="sans-serif-light"
+            android:shadowColor="?attr/glowMain" android:shadowRadius="18" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textSize="28sp" android:textColor="#FF2D8A" android:fontFamily="sans-serif-light" android:shadowColor="?attr/glowSoft" android:shadowRadius="12" android:paddingBottom="8dp"/>
+        </LinearLayout>
+        <TextClock android:id="@+id/clock_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:format24Hour="EEEE, d MMMM" android:format12Hour="EEEE, d MMMM"
+            android:maxLines="1" android:ellipsize="end" android:textSize="14sp" android:textColor="#FF2D8A" android:letterSpacing="0.1"
+            android:shadowColor="?attr/glowSoft" android:shadowRadius="10"/>
+        <ViewFlipper android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="12dp"
+            android:autoStart="true" android:flipInterval="1500"
+            android:inAnimation="@anim/fade_in" android:outAnimation="@anim/fade_out">
+            <ImageView android:id="@+id/glow1" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/glow1"/>
+            <ImageView android:id="@+id/glow2" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/glow2"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/glow3"/>
+        </ViewFlipper>
+    </LinearLayout>
+</merge>

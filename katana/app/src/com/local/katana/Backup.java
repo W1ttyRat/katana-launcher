@@ -12,7 +12,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 final class Backup {
-    private static final String[] TOGGLES = { Hud.SCANLINES, Slash.LIST, Slash.LAUNCH, Slash.HOME, Slash.MENU };
+    private static final String[] TOGGLES = { Hud.SCANLINES, Theme.WALLPAPER, Slash.LIST, Slash.LAUNCH, Slash.HOME, Slash.MENU };
 
     static String write(Context c) throws JSONException {
         HomeStore h = new HomeStore(c);
@@ -27,7 +27,7 @@ final class Backup {
         }
         // location and recent apps are left out on purpose: they are private and not part of the layout
         JSONObject s = new JSONObject();
-        for (String k : new String[] { "rim", SettingsActivity.ICON, Slash.SPEED }) s.putOpt(k, hp.get(k));
+        for (String k : new String[] { "rim", SettingsActivity.ICON, Slash.SPEED, Theme.ACCENT, Theme.GLOW, Theme.GLASS, Theme.CORNERS }) s.putOpt(k, hp.get(k));
         for (String k : TOGGLES) s.putOpt(k, hp.get(k));
         s.put(AppRepo.HIDDEN, new JSONArray(AppRepo.hidden(c)));
         s.put(HudWidget.UNIT, c.getSharedPreferences("w", 0).getInt(HudWidget.UNIT, 0));
@@ -53,22 +53,23 @@ final class Backup {
 
         SharedPreferences.Editor e = c.getSharedPreferences("home", 0).edit();
         e.remove(SettingsActivity.COLS).remove(SettingsActivity.ROWS); // a grid change not applied yet belongs to the old layout
-        int[] rims = new int[IconRenderer.STYLES.length], units = new int[HudWidget.UNITS.length];
-        for (int i = 0; i < rims.length; i++) rims[i] = i;
-        for (int i = 0; i < units.length; i++) units[i] = i;
-        choice(e, s, "rim", rims); choice(e, s, SettingsActivity.ICON, SettingsActivity.SIZES); choice(e, s, Slash.SPEED, Slash.MS);
+        choice(e, s, "rim", indexes(IconRenderer.STYLES)); choice(e, s, Theme.GLASS, indexes(Theme.GLASSES)); choice(e, s, Theme.CORNERS, indexes(Theme.SHAPES));
+        for (String k : new String[] { Theme.ACCENT, Theme.GLOW }) if (s.has(k)) e.putInt(k, s.getInt(k)); else e.remove(k); // any color is fine, Theme keeps it readable
+        choice(e, s, SettingsActivity.ICON, SettingsActivity.SIZES); choice(e, s, Slash.SPEED, Slash.MS);
         for (String k : TOGGLES) if (s.has(k)) e.putBoolean(k, s.getBoolean(k)); else e.remove(k);
         Set<String> hidden = new HashSet<>();
         for (int i = 0; i < s.getJSONArray(AppRepo.HIDDEN).length(); i++) hidden.add(s.getJSONArray(AppRepo.HIDDEN).getString(i));
         e.putStringSet(AppRepo.HIDDEN, hidden);
         SharedPreferences.Editor w = c.getSharedPreferences("w", 0).edit();
-        choice(w, s, HudWidget.UNIT, units);
+        choice(w, s, HudWidget.UNIT, indexes(HudWidget.UNITS));
 
         // everything is checked by now
         if (!h.saveReplaced()) throw new JSONException("could not save");
         e.apply(); w.apply();
         return all - h.widgets.size();
     }
+
+    private static int[] indexes(String[] names) { return java.util.stream.IntStream.range(0, names.length).toArray(); }
 
     /** A value that was never changed is not in the backup, and goes back to its default. */
     private static void choice(SharedPreferences.Editor e, JSONObject s, String key, int[] allowed) throws JSONException {

@@ -118,6 +118,14 @@ adb shell settings put system accelerometer_rotation 1
 - Import some other file. Expect "Import failed, nothing was changed".
 - Open a folder with more apps than fit the screen. Expect it to scroll.
 
+## 14. Theme
+
+- Settings > Appearance: pick an accent, a glow color, a glass opacity and a corner shape. Expect Settings, dialogs, dock, app list, folders, icon tiles, blade slash and all Katana widgets to follow.
+- Accent color > Custom, enter `000000`. Expect a grey that still reads as text. Enter `xyz`: expect a message and no change.
+- Turn on "Colors from wallpaper", change the wallpaper, go home. Expect new colors, also on the widgets.
+- Force-stop and reopen. Expect the theme kept. Export, reset the theme, import. Expect it back.
+- "Reset theme". Expect the violet and pink look again, icons included.
+
 ## Results
 
 One row per run. List only steps that failed or need a note.

@@ -2,14 +2,14 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent" android:padding="8dp">
     <!-- shapes have a square intrinsic size and ImageView scales them evenly (fitCenter), so they stay round in non-square cells -->
-    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/bg_round"/>
-    <AnalogClock android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp"
+    <ImageView android:id="@+id/panel" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/bg_round"/>
+    <AnalogClock android:id="@+id/analog" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp"
         android:dial="@drawable/dial" android:hand_hour="@drawable/hand_hour"
         android:hand_minute="@drawable/hand_minute" android:hand_second="@drawable/hand_second"/>
     <ViewFlipper android:layout_width="match_parent" android:layout_height="match_parent"
         android:autoStart="true" android:flipInterval="1500"
         android:inAnimation="@anim/fade_in" android:outAnimation="@anim/fade_out">
-        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/ring1"/>
-        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/ring2"/>
+        <ImageView android:id="@+id/ring1" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/ring1"/>
+        <ImageView android:id="@+id/ring2" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/ring2"/>
     </ViewFlipper>
 </FrameLayout>

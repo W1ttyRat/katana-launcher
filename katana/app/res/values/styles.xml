@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Activity and dialog themes: the stock DeviceDefault themes with the bundled HUD font for every TextView. -->
+<!-- Activity and dialog themes: the stock DeviceDefault themes with the bundled HUD font for every TextView, and the text glow of the widgets. -->
 <resources>
     <style name="Katana.Home" parent="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
         <item name="android:fontFamily">@font/space_mono</item>
@@ -9,5 +9,13 @@
     </style>
     <style name="Katana.Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
         <item name="android:fontFamily">@font/space_mono</item>
+    </style>
+    <style name="Glow.Neon" parent="">
+        <item name="glowMain">#FF8F86FF</item>
+        <item name="glowSoft">#99FF2D8A</item>
+    </style>
+    <style name="Glow.Plain" parent="">
+        <item name="glowMain">#80FFFFFF</item>
+        <item name="glowSoft">#4DFFFFFF</item>
     </style>
 </resources>
