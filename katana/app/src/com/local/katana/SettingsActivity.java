@@ -206,7 +206,7 @@ public class SettingsActivity extends Activity {
                 for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; ) n += r; // readNBytes needs Android 13
                 if (n > MAX_BACKUP) throw new IOException("too big");
                 int lost = Backup.restore(this, new String(b, 0, n, StandardCharsets.UTF_8));
-                ClockWidget.update(this); HudWidget.update(this, HudWidget.WEATHER); // the temperature unit may have changed
+                Theme.load(this); ClockWidget.update(this); AnalogWidget.update(this); HudWidget.updateAll(this); // the theme or temperature unit may have changed; load alone skips the redraw in a fresh process
                 toast(lost == 0 ? "Layout imported" : "Layout imported, widgets to add again: " + lost);
             } catch (Exception | StackOverflowError e) { toast("Import failed, nothing was changed"); } // unreadable, nested too deeply, or not a Katana backup
         }
