@@ -658,7 +658,7 @@ public class LauncherActivity extends Activity {
         return true;
     }
 
-    /** Outlines where the drag would land: the hovered cell, or the dragged widget's whole area, in the glow color if another widget is in the way. */
+    /** Outlines where the drag would land: the hovered cell, or the dragged widget's whole area, red and more filled if another widget is in the way. */
     private void showFootprint(View f, int cell, Object s) {
         View a = f, b = f;
         boolean ok = true;
@@ -669,7 +669,7 @@ public class LauncherActivity extends Activity {
             for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) { int[] o = home.widgetAt(to + r * home.cols + c); ok &= o == null || o == w; }
         }
         View p = cell < home.grid ? pager : dock; // the page under the finger fills the pager
-        footprint.setBackground(Hud.frame(this, ok ? theme.accent : theme.glow, Theme.alpha(ok ? theme.accent : theme.glow, 0x33)));
+        footprint.setBackground(ok ? Hud.frame(this, theme.accent, Theme.alpha(theme.accent, 0x33)) : Hud.frame(this, IconRenderer.RED, Theme.alpha(IconRenderer.RED, 0x99)));
         footprint.setX(p.getX() + a.getLeft()); footprint.setY(p.getY() + p.getPivotY() * (1 - p.getScaleY()) + a.getTop() * p.getScaleY()); // the grid is squeezed while the Remove bar shows
         footprint.getLayoutParams().width = b.getRight() - a.getLeft(); footprint.getLayoutParams().height = Math.round((b.getBottom() - a.getTop()) * p.getScaleY());
         footprint.requestLayout(); footprint.setVisibility(View.VISIBLE);
