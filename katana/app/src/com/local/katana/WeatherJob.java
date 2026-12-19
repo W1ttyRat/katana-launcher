@@ -32,6 +32,7 @@ public class WeatherJob extends JobService {
     @Override public boolean onStartJob(JobParameters p) {
         new Thread(() -> {
             try {
+                Theme.load(this); // the wallpaper may have changed, and other launchers never reload the theme
                 // Without background location this is denied or null; the last cached coordinates are used instead.
                 try { Location l = lastKnown(this); if (l != null) saveCoords(this, l); } catch (SecurityException e) { }
                 android.content.SharedPreferences sp = getSharedPreferences("w", 0);

@@ -30,7 +30,7 @@ final class Theme {
     static Theme now(Context c) { Theme t = now; return t == null ? load(c) : t; }
 
     /** Reads the theme again, and redraws the Katana widgets if it changed. */
-    static Theme load(Context c) {
+    static synchronized Theme load(Context c) { // WeatherJob calls it off the main thread
         SharedPreferences p = c.getSharedPreferences("home", 0);
         int a = p.getInt(ACCENT, VIOLET), g = p.getInt(GLOW, PINK);
         boolean wall = p.getBoolean(WALLPAPER, false);
