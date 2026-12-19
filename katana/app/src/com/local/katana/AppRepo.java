@@ -104,6 +104,21 @@ class AppRepo {
         try { la.startShortcut(s, bounds(from), null); }
         catch (RuntimeException e) { android.widget.Toast.makeText(from.getContext(), "Shortcut unavailable", android.widget.Toast.LENGTH_SHORT).show(); }
     }
+    /** Starts a shortcut saved as "package/id". */
+    void startShortcut(String saved, View from) {
+        int at = saved.indexOf('/'); // an id may hold more slashes
+        try { la.startShortcut(saved.substring(0, at), saved.substring(at + 1), bounds(from), null, Process.myUserHandle()); }
+        catch (RuntimeException e) { android.widget.Toast.makeText(from.getContext(), "Shortcut unavailable", android.widget.Toast.LENGTH_SHORT).show(); } // app or shortcut gone, or not the home app
+    }
+    /** Label of a shortcut saved as "package/id", or null if it is gone or Katana is not the home app. */
+    String shortcutLabel(String saved) {
+        int at = saved.indexOf('/');
+        try {
+            List<ShortcutInfo> l = la.getShortcuts(new LauncherApps.ShortcutQuery().setPackage(saved.substring(0, at)).setShortcutIds(Collections.singletonList(saved.substring(at + 1)))
+                    .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST | LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC), Process.myUserHandle());
+            return l == null || l.isEmpty() || !l.get(0).isEnabled() ? null : l.get(0).getShortLabel().toString();
+        } catch (RuntimeException e) { return null; }
+    }
     private static Rect bounds(View v) {
         int[] xy = new int[2]; v.getLocationOnScreen(xy);
         return new Rect(xy[0], xy[1], xy[0] + v.getWidth(), xy[1] + v.getHeight());
