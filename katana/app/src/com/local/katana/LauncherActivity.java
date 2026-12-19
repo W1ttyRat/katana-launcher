@@ -353,7 +353,10 @@ public class LauncherActivity extends Activity {
         int dir = mayCut ? Slash.direction(e.getX() - cutX, e.getY() - cutY, dp(96)) : -1;
         String action = dir < 0 ? null : getSharedPreferences("home", 0).getString(Slash.CUTS[dir], null);
         if (!cutting) {
-            if (action == null) return false;
+            if (action == null) {
+                if (dir != Slash.SHORT) mayCut = false; // long enough to tell: a page or app list swipe that curves later stays one
+                return false;
+            }
             cutting = true;
             MotionEvent c = MotionEvent.obtain(e); c.setAction(MotionEvent.ACTION_CANCEL); // the page settles back and the icon under the finger is not tapped
             gestures.onTouchEvent(c); super.dispatchTouchEvent(c); c.recycle();

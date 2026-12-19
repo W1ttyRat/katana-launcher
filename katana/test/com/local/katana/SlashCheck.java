@@ -13,10 +13,13 @@ public class SlashCheck {
     @Test public void direction() {
         int[][] t = { // dx, dy, expected index in CUTS
             { -100, -100, 0 }, { 100, -100, 1 }, { -100, 100, 2 }, { 100, 100, 3 },
-            { 50, 50, -1 }, { 0, 0, -1 },                              // too short
+            { 50, 50, Slash.SHORT }, { 0, 0, Slash.SHORT },            // too short to tell
             { 200, 60, -1 }, { -200, -100, -1 },                       // page swipes
             { 0, -200, -1 }, { 100, -200, -1 }, { 100, 200, 3 },       // steep: the app list going up, still a cut going down
             { 0, 200, -1 },
+            { 100, 66, 3 }, { 100, 64, -1 }, { -100, -66, 0 }, { -100, -64, -1 }, // flattest cut, about 33 degrees
+            { 100, -149, 1 }, { 100, -151, -1 },                       // steepest going up, about 56
+            { -100, 249, 2 }, { -100, 251, -1 },                       // steepest going down, about 68
         };
         for (int[] x : t) if (Slash.direction(x[0], x[1], 96) != x[2]) throw new AssertionError(Arrays.toString(x) + " gave " + Slash.direction(x[0], x[1], 96));
     }

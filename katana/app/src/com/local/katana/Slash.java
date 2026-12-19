@@ -37,10 +37,12 @@ class Slash {
     static boolean enabled(SharedPreferences p, String place) { return p.getBoolean(place, !LAUNCH.equals(place)); }
     static int ms(Context c) { return c.getSharedPreferences("home", 0).getInt(SPEED, 250); }
 
-    /** Index in CUTS for a finger that moved by dx, dy, or -1 if it is shorter than min or not diagonal: page swipes are flatter, the app list swipe is steeper. */
+    static final int SHORT = -2; // direction() of a stroke that can still become anything
+    /** Index in CUTS for a finger that moved by dx, dy, SHORT if that is less than min, or -1 if it is not diagonal: page swipes are flatter, the app list swipe is steeper. */
     static int direction(float dx, float dy, float min) {
         float x = Math.abs(dx), y = Math.abs(dy);
-        if (Math.hypot(x, y) < min || y < 0.65f * x || y > (dy < 0 ? 1.5f : 2.5f) * x) return -1; // 33 to 56 degrees up; down has no gesture of its own, so to 68
+        if (Math.hypot(x, y) < min) return SHORT;
+        if (y < 0.65f * x || y > (dy < 0 ? 1.5f : 2.5f) * x) return -1; // 33 to 56 degrees up; down has no gesture of its own, so to 68
         return (dy < 0 ? 0 : 2) + (dx < 0 ? 0 : 1);
     }
 

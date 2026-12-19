@@ -132,6 +132,9 @@ adb shell settings put system accelerometer_rotation 1
 - Settings > Cut gestures: set an app, an app shortcut and a folder on three directions. Draw each cut. Expect the blade to follow the finger and the action to run on release.
 - Draw a cut but bend it back before lifting. Expect no action. Start one on an icon and on a widget: expect no tap.
 - With all four set, repeat the page swipes, the app list swipe, and dragging an icon and a widget diagonally. Expect them to work as before.
+- Start a page swipe flat and curve it diagonally before lifting, then do the same with an app list swipe. Expect the page to turn and the list to open, and no cut.
+- Put a second finger down in the middle of a cut. Expect the blade to vanish and no action.
+- Put a cut on a folder, then delete the folder and draw the cut. Expect only a message.
 - Uninstall the app on a cut, then draw it. Expect only a message, and "Unavailable, tap to set again" in Settings. Pick "Nothing": expect "Not set".
 - Force-stop and reopen: expect the cuts kept. Export, clear them, import: expect them back.
 
