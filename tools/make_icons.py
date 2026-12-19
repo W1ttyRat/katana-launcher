@@ -1,4 +1,4 @@
-# Regenerates the glass icon tile PNGs used by the icon pack and IconRenderer: iconback.png, iconupon.png (gloss plus the default white hairline rim) and icongloss.png (gloss only, IconRenderer draws the other rims).
+# Regenerates the glass icon tile PNGs of the icon pack: iconback.png, iconupon.png (gloss plus the default white hairline rim) and icongloss.png (gloss only, used by IconRenderer, which draws the tile and rims itself).
 # Usage: python tools/make_icons.py [out_dir]   (default: katana/app/res/drawable-nodpi). Needs Pillow.
 import sys
 from pathlib import Path

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text glow colors of the Katana widgets, set per layout by a theme because RemoteViews can't change a text shadow. -->
+<resources>
+    <attr name="glowMain" format="color"/>
+    <attr name="glowSoft" format="color"/>
+</resources>

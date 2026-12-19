@@ -31,9 +31,9 @@ public class HudWidget extends AppWidgetProvider {
     static final Class<?>[] KINDS = { Time.class, Battery.class, Weather.class, Next.class };
     static final int TIME = 0, BATTERY = 1, WEATHER = 2, NEXT = 3;
     static final String[][] FIELDS = { { "Time", "Date" }, { "Segment bar", "Percent", "Status" }, { "Temperature", "Condition" }, { "Alarm", "Calendar event" } };
-    static final String[] SIZES = { "Small", "Medium", "Large" }, ALIGNS = { "Left", "Center", "Right" }, ACCENTS = { "Violet", "Pink", "Cyan", "Amber", "White" };
+    static final String[] SIZES = { "Small", "Medium", "Large" }, ALIGNS = { "Left", "Center", "Right" }, ACCENTS = { "Theme accent", "Theme glow", "Cyan", "Amber", "White" };
     static final int[] SP = { 22, 34, 52 }, GRAVITY = { Gravity.START, Gravity.CENTER_HORIZONTAL, Gravity.END };
-    static final int[] COLORS = { Hud.VIOLET, Hud.PINK, 0xFF00E5FF, 0xFFFFC400, 0xFFFFFFFF };
+    static final int[] COLORS = { 0, 0, 0xFF00E5FF, 0xFFFFC400, 0xFFFFFFFF }; // the first two come from the theme
     private static final String[] KEYS = { "size", "align", "fields", "accent" };
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -66,9 +66,11 @@ public class HudWidget extends AppWidgetProvider {
         int k = kind(c, id);
         if (k < 0) return;
         SharedPreferences p = prefs(c);
-        int size = SP[p.getInt(id + "size", 1)], f = p.getInt(id + "fields", ~0), accent = COLORS[p.getInt(id + "accent", 0)];
+        Theme th = Theme.now(c);
+        int size = SP[p.getInt(id + "size", 1)], f = p.getInt(id + "fields", ~0), pick = p.getInt(id + "accent", 0), accent = pick == 0 ? th.accent : pick == 1 ? th.glow : COLORS[pick];
         boolean f0 = (f & 1) != 0, f1 = (f & 2) != 0, f2 = (f & 4) != 0;
-        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_hud);
+        RemoteViews v = new RemoteViews(c.getPackageName(), th.layout(R.layout.widget_hud, R.layout.widget_hud_plain));
+        th.panel(v, new int[] { th.glass(0x66), th.glass(0x66) }, th.corners == Theme.ROUNDED ? 28 : 4, 0x73);
         v.setInt(R.id.hud_root, "setGravity", GRAVITY[p.getInt(id + "align", 0)] | Gravity.CENTER_VERTICAL);
         String main = null, sub = null;
         if (k == TIME) {

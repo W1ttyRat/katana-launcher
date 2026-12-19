@@ -49,9 +49,10 @@ class Slash {
             spark[i * 4 + 2] = 0.15f + RNG.nextFloat() * 0.35f; spark[i * 4 + 3] = 0.3f + RNG.nextFloat() * 0.7f;
         }
         float[] t = { 0 };
+        Theme th = Theme.now(v.getContext());
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG), core = new Paint(Paint.ANTI_ALIAS_FLAG), sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        core.setColor(0xFFFFFFFF); core.setShadowLayer(10 * d, 0, 0, 0xFFFF2D8A); // white-hot edge with a pink glow
-        sp.setStrokeCap(Paint.Cap.ROUND); sp.setStrokeWidth(2 * d); sp.setShadowLayer(4 * d, 0, 0, 0xFFFF2D8A);
+        core.setColor(0xFFFFFFFF); core.setShadowLayer(10 * d, 0, 0, th.glow); // white-hot edge with a glow
+        sp.setStrokeCap(Paint.Cap.ROUND); sp.setStrokeWidth(2 * d); sp.setShadowLayer(4 * d, 0, 0, th.glow);
         Drawable blade = new Drawable() {
             @Override public void draw(Canvas c) {
                 float w = v.getWidth(), h = v.getHeight(), r = (float) Math.hypot(w, h) / 2, cx = w / 2, cy = h / 2;
@@ -61,7 +62,7 @@ class Slash {
                 if (open > 0 && open < 0.25f) c.drawColor(((int) (70 * (1 - open / 0.25f)) << 24) | 0xFFFFFF); // impact flash
                 if (fade > 0.02f) {
                     float hx = sx + ux * head, hy = sy + uy * head;
-                    glow.setShader(new LinearGradient(sx, sy, hx, hy, 0x008F86FF, 0xFFFF2D8A, Shader.TileMode.CLAMP));
+                    glow.setShader(new LinearGradient(sx, sy, hx, hy, Theme.alpha(th.accent, 0), th.glow, Shader.TileMode.CLAMP));
                     glow.setAlpha((int) (200 * fade)); core.setAlpha((int) (255 * fade));
                     c.drawPath(crescent(sx, sy, hx, hy, nx, ny, thick * 2.5f), glow);
                     c.drawPath(crescent(sx, sy, hx, hy, nx, ny, thick), core);
@@ -70,7 +71,7 @@ class Slash {
                     float q = out(open), side = spark[i * 4 + 1], reach = spark[i * 4 + 2] * r * q, len = spark[i * 4 + 3] * r * 0.15f * (1 - q);
                     float bx = cx + ux * spark[i * 4] * r, by = cy + uy * spark[i * 4] * r;
                     float px = bx + nx * side * reach, py = by + ny * side * reach;
-                    sp.setColor(i % 3 == 0 ? 0xFFFFFFFF : 0xFFFF2D8A); sp.setAlpha((int) (255 * (1 - open)));
+                    sp.setColor(i % 3 == 0 ? 0xFFFFFFFF : th.glow); sp.setAlpha((int) (255 * (1 - open)));
                     c.drawLine(px, py, px - nx * side * len, py - ny * side * len, sp);
                 }
             }

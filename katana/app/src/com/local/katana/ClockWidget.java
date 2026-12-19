@@ -16,8 +16,12 @@ public class ClockWidget extends AppWidgetProvider {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, ClockWidget.class));
         String temp = HudWidget.temperature(c.getSharedPreferences("w", 0));
+        Theme t = Theme.now(c);
         for (int id : ids) {
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_clock);
+            RemoteViews v = new RemoteViews(c.getPackageName(), t.layout(R.layout.widget_clock, R.layout.widget_clock_plain));
+            t.panel(v, t.cardColors(), 28, 0x8C);
+            v.setTextColor(R.id.temp, t.glow); v.setTextColor(R.id.clock_date, t.glow);
+            v.setInt(R.id.glow1, "setColorFilter", t.accent); v.setInt(R.id.glow2, "setColorFilter", t.glow);
             v.setTextViewText(R.id.temp, temp);
             v.setOnClickPendingIntent(R.id.temp, PendingIntent.getActivity(c, 0, new Intent(c, SettingsActivity.class), PendingIntent.FLAG_IMMUTABLE));
             Bundle o = m.getAppWidgetOptions(id);

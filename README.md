@@ -18,11 +18,12 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 
 - **Home screen:** up to 9 pages to swipe between, adjustable grid (3 to 8 columns and rows), 4-slot dock, folders, drag and drop, and app menus with shortcuts.
 - **App list:** swipe up for all apps, with recently used apps in the top row, search and a settings button at the bottom and an A-Z rail on the side. Apps can be hidden from it.
-- **Notification dots:** a pink dot on apps and folders with unread notifications, off until you allow notification access. Only app names are read, and nothing leaves the phone.
+- **Notification dots:** a dot on apps and folders with unread notifications, off until you allow notification access. Only app names are read, and nothing leaves the phone.
 - **Backup:** export the home screen, folders and settings to a file and import it again.
 - **Widgets:** Katana's own, plus widgets from any other app, picked from a searchable list with app icons. Move and resize them on the grid.
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
-- **Blade slash:** a fast violet and pink cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed is adjustable.
+- **Themes:** change the accent and glow color, take both from the wallpaper, and set glass opacity and corner shape. One tap resets it all.
+- **Blade slash:** a fast glowing cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed is adjustable.
 - **Scanlines:** optional faint lines over the home screen, off by default.
 
 ## Widgets
@@ -69,6 +70,8 @@ Settings > Notification dots opens the notification access page. If Android call
 Importing a backup replaces the current layout. Widgets come back only if they are still on the home screen, so on a new phone they have to be added again.
 
 ## Theme
+
+The default colors. Settings > Appearance changes them, see [Theme and palette](docs/THEME.md).
 
 | Background | Surface | Lavender | Violet glow | Hot pink | Eye red |
 |---|---|---|---|---|---|

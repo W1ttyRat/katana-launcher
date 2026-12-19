@@ -62,6 +62,7 @@ public class LauncherActivity extends Activity {
     private static final String RAIL = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private AppRepo repo;
     private IconRenderer icons;
+    private Theme theme; // as of onCreate
     private HomeStore home;
     private int iconDp, icon, labelDp; // icon size from SettingsActivity as of onCreate; icon and label width as drawn, capped to a cell
     private AppWidgetHost host;
@@ -110,6 +111,7 @@ public class LauncherActivity extends Activity {
         super.onCreate(b);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        theme = Theme.load(this);
         icons = new IconRenderer(this);
         home = new HomeStore(this);
         iconDp = getSharedPreferences("home", 0).getInt(SettingsActivity.ICON, 56);
@@ -158,7 +160,7 @@ public class LauncherActivity extends Activity {
                 if (home.pages < 2) return;
                 int now = pager.page();
                 for (int i = 0; i < home.pages; i++) {
-                    p.setColor(i == now ? Hud.PINK : 0x80FFFFFF);
+                    p.setColor(i == now ? theme.glow : 0x80FFFFFF);
                     c.drawCircle(getWidth() / 2f + (i - (home.pages - 1) / 2f) * dp(12), getHeight() / 2f, dp(i == now ? 3 : 2), p);
                 }
             }
@@ -172,14 +174,14 @@ public class LauncherActivity extends Activity {
         desk.addView(footprint, new FrameLayout.LayoutParams(0, 0));
 
         dock = new LinearLayout(this);
-        dock.setBackground(Hud.frame(this, Hud.VIOLET, 0x660D0E14));
+        dock.setBackground(Hud.frame(this, theme.accent, theme.glass(0x66)));
         FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(-1, dp(88), Gravity.BOTTOM);
         kp.setMargins(dp(16), 0, dp(16), dp(12));
         desk.addView(dock, kp);
 
         remove = new TextView(this);
         remove.setText("Remove"); remove.setTextColor(Color.WHITE); remove.setTextSize(16); remove.setTypeface(remove.getTypeface(), android.graphics.Typeface.BOLD); // keeps the HUD font
-        remove.setGravity(Gravity.CENTER); remove.setBackground(Hud.frame(this, Hud.PINK, 0xD90D0E14)); remove.setAlpha(0.85f); // pink, so it stands apart from the violet dock
+        remove.setGravity(Gravity.CENTER); remove.setBackground(Hud.frame(this, theme.glow, 0xD90D0E14)); remove.setAlpha(0.85f); // glow color, so it stands apart from the dock
         remove.setVisibility(View.GONE);
         remove.setOnDragListener((v, e) -> {
             Object s = e.getLocalState();
@@ -229,7 +231,7 @@ public class LauncherActivity extends Activity {
         recent = new LinearLayout(this);
         recent.setPadding(pad, dp(24), 0, dp(12));
         android.graphics.drawable.GradientDrawable line = new android.graphics.drawable.GradientDrawable();
-        line.setColor(0x598F86FF); line.setSize(0, dp(1));
+        line.setColor(Theme.alpha(theme.accent, 0x59)); line.setSize(0, dp(1));
         LinearLayout apps = new LinearLayout(this);
         apps.setOrientation(LinearLayout.VERTICAL); apps.setDividerDrawable(line); apps.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
         apps.addView(recent, new LinearLayout.LayoutParams(-1, -2));
@@ -253,8 +255,8 @@ public class LauncherActivity extends Activity {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(52));
         sl.setMargins(dp(16), dp(4), dp(16), dp(12));
         ImageView gear = new ImageView(this);
-        gear.setImageResource(R.drawable.ic_settings); gear.setColorFilter(Hud.VIOLET); gear.setScaleType(ImageView.ScaleType.CENTER);
-        gear.setBackgroundResource(R.drawable.bg_card); gear.setContentDescription("Katana settings");
+        gear.setImageResource(R.drawable.ic_settings); gear.setColorFilter(theme.accent); gear.setScaleType(ImageView.ScaleType.CENTER);
+        gear.setBackground(theme.card(this, 28)); gear.setContentDescription("Katana settings");
         gear.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         LinearLayout bar = new LinearLayout(this);
         bar.addView(search, new LinearLayout.LayoutParams(0, -1, 1f));
@@ -264,9 +266,9 @@ public class LauncherActivity extends Activity {
         column.addView(bar, sl);
 
         bubble = new TextView(this); // current rail letter while dragging
-        bubble.setTextSize(40); bubble.setTextColor(0xFFFF2D8A); bubble.setGravity(Gravity.CENTER);
+        bubble.setTextSize(40); bubble.setTextColor(theme.glow); bubble.setGravity(Gravity.CENTER);
         android.graphics.drawable.GradientDrawable bb = new android.graphics.drawable.GradientDrawable(); // opaque, so the letter reads over icons
-        bb.setColor(0xF20D0E14); bb.setCornerRadius(dp(28)); bb.setStroke(dp(1), 0x8CFFFFFF);
+        bb.setColor(0xF20D0E14); bb.setCornerRadius(dp(theme.radius(28))); bb.setStroke(dp(1), 0x8CFFFFFF);
         bubble.setBackground(bb); bubble.setVisibility(View.GONE);
 
         drawer = new FrameLayout(this);
@@ -286,7 +288,7 @@ public class LauncherActivity extends Activity {
         folderGrid.setColumnCount(4);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL); panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        panel.setBackgroundResource(R.drawable.bg_card); panel.setPadding(dp(12), dp(8), dp(12), dp(16));
+        panel.setBackground(theme.card(this, 28)); panel.setPadding(dp(12), dp(8), dp(12), dp(16));
         panel.setClickable(true); // taps inside the panel do not close it
         panel.addView(folderName, new LinearLayout.LayoutParams(-1, -2));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
@@ -348,7 +350,7 @@ public class LauncherActivity extends Activity {
             hp.edit().remove(SettingsActivity.COLS).remove(SettingsActivity.ROWS).apply();
             recreate(); return;
         }
-        if (hp.getInt(SettingsActivity.ICON, 56) != iconDp) { recreate(); return; }
+        if (hp.getInt(SettingsActivity.ICON, 56) != iconDp || !Theme.load(this).id.equals(theme.id)) { recreate(); return; }
         scan.setVisibility(hp.getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
         int rim = hp.getInt("rim", 0); // may have changed in SettingsActivity
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
@@ -457,8 +459,7 @@ public class LauncherActivity extends Activity {
         LinearLayout l = (LinearLayout) item();
         GridLayout g = new GridLayout(this);
         g.setColumnCount(2); g.setPadding(dp(7), dp(7), dp(7), dp(7));
-        android.graphics.drawable.GradientDrawable bg = (android.graphics.drawable.GradientDrawable) getDrawable(R.drawable.bg_card).mutate();
-        bg.setCornerRadius(dp(16)); g.setBackground(bg); // square-ish, so corner icons stay inside
+        g.setBackground(theme.card(this, 16)); // square-ish, so corner icons stay inside
         for (String k : f.apps) {
             AppRepo.App a = repo.byKey.get(k);
             if (a == null) continue;
@@ -478,7 +479,7 @@ public class LauncherActivity extends Activity {
     private EditText searchBox(String hint, int ime, Runnable changed) {
         EditText t = new EditText(this);
         t.setHint(hint); t.setSingleLine(); t.setTextColor(Color.WHITE); t.setHintTextColor(0x99FFFFFF);
-        t.setBackgroundResource(R.drawable.bg_card); t.setPadding(dp(20), 0, dp(20), 0);
+        t.setBackground(theme.card(this, 28)); t.setPadding(dp(20), 0, dp(20), 0);
         t.setImeOptions(ime);
         t.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
@@ -657,7 +658,7 @@ public class LauncherActivity extends Activity {
         return true;
     }
 
-    /** Outlines where the drag would land: the hovered cell, or the dragged widget's whole area, pink if another widget is in the way. */
+    /** Outlines where the drag would land: the hovered cell, or the dragged widget's whole area, red and more filled if another widget is in the way. */
     private void showFootprint(View f, int cell, Object s) {
         View a = f, b = f;
         boolean ok = true;
@@ -668,7 +669,7 @@ public class LauncherActivity extends Activity {
             for (int r = 0; r < w[3]; r++) for (int c = 0; c < w[2]; c++) { int[] o = home.widgetAt(to + r * home.cols + c); ok &= o == null || o == w; }
         }
         View p = cell < home.grid ? pager : dock; // the page under the finger fills the pager
-        footprint.setBackground(Hud.frame(this, ok ? Hud.VIOLET : Hud.PINK, ok ? 0x338F86FF : 0x33FF2D8A));
+        footprint.setBackground(ok ? Hud.frame(this, theme.accent, Theme.alpha(theme.accent, 0x33)) : Hud.frame(this, IconRenderer.RED, Theme.alpha(IconRenderer.RED, 0x99)));
         footprint.setX(p.getX() + a.getLeft()); footprint.setY(p.getY() + p.getPivotY() * (1 - p.getScaleY()) + a.getTop() * p.getScaleY()); // the grid is squeezed while the Remove bar shows
         footprint.getLayoutParams().width = b.getRight() - a.getLeft(); footprint.getLayoutParams().height = Math.round((b.getBottom() - a.getTop()) * p.getScaleY());
         footprint.requestLayout(); footprint.setVisibility(View.VISIBLE);
@@ -1005,14 +1006,14 @@ public class LauncherActivity extends Activity {
         dot(l.getChildAt(0), Collections.singletonList(a.key));
     }
 
-    /** Pink dot on an icon (or folder tile) while one of these apps has a notification; kept current by Dots.onChange. */
+    /** Glow-colored dot on an icon (or folder tile) while one of these apps has a notification; kept current by Dots.onChange. */
     private void dot(View icon, List<String> keys) {
         dotted.put(icon, keys);
         boolean on = false;
         for (String k : keys) on |= repo.byKey.containsKey(k) && Dots.packages.contains(k.substring(0, k.indexOf('/')));
         if (on == (icon.getForeground() != null)) return;
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setShape(android.graphics.drawable.GradientDrawable.OVAL); d.setColor(Hud.PINK); d.setStroke(dp(2), 0xFF0D0E14); d.setSize(dp(14), dp(14));
+        d.setShape(android.graphics.drawable.GradientDrawable.OVAL); d.setColor(theme.glow); d.setStroke(dp(2), 0xFF0D0E14); d.setSize(dp(14), dp(14));
         icon.setForegroundGravity(Gravity.TOP | Gravity.END);
         icon.setForeground(on ? d : null);
         ((View) icon.getParent()).setStateDescription(on ? "Has notifications" : null);

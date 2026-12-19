@@ -1,4 +1,4 @@
-// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, layout backup, icon border and size, home grid size, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
+// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, and blade slash toggles and speed. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -19,9 +19,13 @@ import android.provider.Settings;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -42,7 +46,10 @@ public class SettingsActivity extends Activity {
     private static final int REQ_EXPORT = 1, REQ_IMPORT = 2, MAX_BACKUP = 1 << 20; // bytes; a real one is a few KB
     private static final String[] COUNTS = { "3", "4", "5", "6", "7", "8" }; // grid columns or rows
 
-    private static final int BG =0xFF0D0E14, CARD = 0xFF181922, TEXT = 0xFFECEBF5, SUB = 0xFFA7A5C4, VIOLET = 0xFF8F86FF, PINK = 0xFFFF2D8A;
+    private static final int BG =0xFF0D0E14, CARD = 0xFF181922, TEXT = 0xFFECEBF5, SUB = 0xFFA7A5C4;
+    private static final String[] COLOR_NAMES = { "Violet", "Pink", "Cyan", "Blue", "Green", "Amber", "Red", "White" };
+    private static final int[] COLORS = { Theme.VIOLET, Theme.PINK, 0xFF00E5FF, 0xFF5AA2FF, 0xFF3DDC97, 0xFFFFC400, 0xFFFF6B6B, 0xFFFFFFFF };
+    private Theme theme; // as of the last render
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -65,6 +72,7 @@ public class SettingsActivity extends Activity {
     @Override protected void onResume() { super.onResume(); render(); } // statuses change in system screens
 
     private void render() {
+        theme = Theme.load(this);
         list.removeAllViews();
         TextView h = text("Settings", 34, TEXT);
         h.setPadding(dp(8), 0, 0, dp(32));
@@ -92,15 +100,21 @@ public class SettingsActivity extends Activity {
         SharedPreferences hp = getSharedPreferences("home", 0), wp = getSharedPreferences("w", 0);
         int unit = wp.getInt(HudWidget.UNIT, 0);
         int rim = hp.getInt("rim", 0);
-        View swatch = new View(this);
-        int c = IconRenderer.SWATCH[rim];
-        GradientDrawable sw = new GradientDrawable(GradientDrawable.Orientation.TL_BR, c == IconRenderer.APP ? new int[] { PINK, 0xFFFFC23D, 0xFF3DDC97, VIOLET, PINK } : new int[] { c, c }); // multicolor: varies per app
-        if (c == IconRenderer.APP) sw.setGradientType(GradientDrawable.SWEEP_GRADIENT);
-        sw.setShape(GradientDrawable.OVAL); sw.setStroke(dp(1), 0x33FFFFFF);
-        swatch.setBackground(sw);
-        swatch.setLayoutParams(new LinearLayout.LayoutParams(dp(22), dp(22)));
+        boolean wall = hp.getBoolean(Theme.WALLPAPER, false);
         section("Appearance",
-                row(R.drawable.ic_palette, "Icon border", IconRenderer.STYLES[rim], true, swatch, () -> Hud.show(Hud.dialog(this)
+                colorRow(hp, Theme.ACCENT, "Accent color", Theme.VIOLET, theme.accent, wall),
+                colorRow(hp, Theme.GLOW, "Glow color", Theme.PINK, theme.glow, wall),
+                toggle(hp, Theme.WALLPAPER, wall, "Colors from wallpaper", "Take accent and glow from the wallpaper"),
+                choiceRow(hp, Theme.GLASS, "Glass opacity", Theme.GLASSES),
+                choiceRow(hp, Theme.CORNERS, "Corner shape", Theme.SHAPES),
+                row(R.drawable.ic_palette, "Reset theme", "Default colors, glass and corners", true, chevron(), () -> Hud.show(Hud.dialog(this)
+                        .setMessage("Go back to the default colors, glass and corners?")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Reset", (d, w) -> {
+                            hp.edit().remove(Theme.ACCENT).remove(Theme.GLOW).remove(Theme.WALLPAPER).remove(Theme.GLASS).remove(Theme.CORNERS).apply();
+                            render();
+                        }))),
+                row(R.drawable.ic_palette, "Icon border", IconRenderer.STYLES[rim], true, swatch(IconRenderer.swatch(rim, theme)), () -> Hud.show(Hud.dialog(this)
                         .setTitle("Icon border")
                         .setSingleChoiceItems(IconRenderer.STYLES, rim, (d, w) -> { hp.edit().putInt("rim", w).apply(); d.dismiss(); render(); }) // launcher applies it on resume
                         )),
@@ -151,7 +165,7 @@ public class SettingsActivity extends Activity {
                         .setSingleChoiceItems(Slash.SPEEDS, sel, (d, w) -> { hp.edit().putInt(Slash.SPEED, Slash.MS[w]).apply(); d.dismiss(); render(); })
                         )));
         if (getSystemService(PowerManager.class).isPowerSaveMode()) {
-            TextView off = text("Slashes are paused while power saving is on.", 13, PINK);
+            TextView off = text("Slashes are paused while power saving is on.", 13, theme.glow);
             off.setPadding(dp(8), 0, dp(8), dp(16));
             list.addView(off);
         }
@@ -192,7 +206,7 @@ public class SettingsActivity extends Activity {
                 for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; ) n += r; // readNBytes needs Android 13
                 if (n > MAX_BACKUP) throw new IOException("too big");
                 int lost = Backup.restore(this, new String(b, 0, n, StandardCharsets.UTF_8));
-                ClockWidget.update(this); HudWidget.update(this, HudWidget.WEATHER); // the temperature unit may have changed
+                Theme.load(this); ClockWidget.update(this); AnalogWidget.update(this); HudWidget.updateAll(this); // the theme or temperature unit may have changed; load alone skips the redraw in a fresh process
                 toast(lost == 0 ? "Layout imported" : "Layout imported, widgets to add again: " + lost);
             } catch (Exception | StackOverflowError e) { toast("Import failed, nothing was changed"); } // unreadable, nested too deeply, or not a Katana backup
         }
@@ -201,7 +215,7 @@ public class SettingsActivity extends Activity {
 
     /** Header plus rows in one group: outer corners round, inner corners tight, small gaps between rows. */
     private void section(String header, View... rows) {
-        TextView h = text(header, 14, VIOLET);
+        TextView h = text(header, 14, theme.accent);
         h.setPadding(dp(8), dp(8), 0, dp(10));
         list.addView(h);
         float big = dp(24), small = dp(6);
@@ -209,30 +223,30 @@ public class SettingsActivity extends Activity {
             float top = i == 0 ? big : small, bot = i == rows.length - 1 ? big : small;
             GradientDrawable g = new GradientDrawable();
             g.setColor(CARD); g.setCornerRadii(new float[] { top, top, top, top, bot, bot, bot, bot });
-            rows[i].setBackground(new RippleDrawable(ColorStateList.valueOf(0x298F86FF), g, null));
+            rows[i].setBackground(new RippleDrawable(ColorStateList.valueOf(Theme.alpha(theme.accent, 0x29)), g, null));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = i == rows.length - 1 ? dp(24) : dp(2);
             list.addView(rows[i], lp);
         }
     }
 
-    /** Icon in a tinted circle, title and summary, trailing view. A summary that needs action shows in pink. */
+    /** Icon in a tinted circle, title and summary, trailing view. A summary that needs action shows in the glow color. */
     private View row(int icon, String title, String summary, boolean ok, View trailing, Runnable tap) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(16), dp(16), dp(20), dp(16));
         r.setMinimumHeight(dp(72));
         ImageView iv = new ImageView(this);
-        iv.setImageResource(icon); iv.setColorFilter(VIOLET); iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        iv.setImageResource(icon); iv.setColorFilter(theme.accent); iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         iv.setPadding(dp(8), dp(8), dp(8), dp(8));
-        GradientDrawable c = new GradientDrawable(); c.setShape(GradientDrawable.OVAL); c.setColor(0x268F86FF);
+        GradientDrawable c = new GradientDrawable(); c.setShape(GradientDrawable.OVAL); c.setColor(Theme.alpha(theme.accent, 0x26));
         iv.setBackground(c);
         r.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(40)));
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(dp(16), 0, dp(12), 0);
         t.addView(text(title, 17, TEXT));
-        TextView s = text(summary, 14, ok ? SUB : PINK);
+        TextView s = text(summary, 14, ok ? SUB : theme.glow);
         s.setPadding(0, dp(2), 0, 0);
         t.addView(s);
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
@@ -245,6 +259,57 @@ public class SettingsActivity extends Activity {
         for (int i = 0; i < SIZES.length; i++) if (SIZES[i] == dp) return SIZE_NAMES[i];
         return dp + " dp";
     }
+
+    private View swatch(int c) {
+        View v = new View(this);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, c == IconRenderer.APP ? new int[] { theme.glow, 0xFFFFC23D, 0xFF3DDC97, theme.accent, theme.glow } : new int[] { c, c }); // multicolor: varies per app
+        if (c == IconRenderer.APP) g.setGradientType(GradientDrawable.SWEEP_GRADIENT);
+        g.setShape(GradientDrawable.OVAL); g.setStroke(dp(1), 0x33FFFFFF);
+        v.setBackground(g);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(22), dp(22)));
+        return v;
+    }
+
+    /** Row that picks one of names, saved as its index. */
+    private View choiceRow(SharedPreferences hp, String key, String title, String[] names) {
+        int at = hp.getInt(key, 0);
+        return row(R.drawable.ic_palette, title, names[at], true, chevron(), () -> Hud.show(Hud.dialog(this).setTitle(title)
+                .setSingleChoiceItems(names, at, (d, w) -> { hp.edit().putInt(key, w).apply(); d.dismiss(); render(); })));
+    }
+
+    /** Theme color row: a preset or any hex color. Picking one turns wallpaper colors off. */
+    private View colorRow(SharedPreferences hp, String key, String title, int def, int shown, boolean wall) {
+        int c = hp.getInt(key, def), n = COLORS.length, found = n;
+        CharSequence[] items = new CharSequence[n + 1];
+        for (int i = 0; i < n; i++) {
+            if (COLORS[i] == c) found = i;
+            SpannableString s = new SpannableString("\u25CF  " + COLOR_NAMES[i]);
+            s.setSpan(new ForegroundColorSpan(COLORS[i]), 0, 1, 0);
+            items[i] = s;
+        }
+        items[n] = "Custom";
+        int at = found;
+        String hex = String.format("#%06X", c & 0xFFFFFF);
+        return row(R.drawable.ic_palette, title, wall ? "From the wallpaper" : at < n ? COLOR_NAMES[at] : hex, true, swatch(shown), () -> Hud.show(Hud.dialog(this).setTitle(title)
+                .setSingleChoiceItems(items, wall ? -1 : at, (d, w) -> {
+                    d.dismiss();
+                    if (w < n) pick(hp, key, COLORS[w]); else customColor(hp, key, title, hex);
+                })));
+    }
+    private void customColor(SharedPreferences hp, String key, String title, String hex) {
+        EditText t = new EditText(this);
+        t.setText(hex); t.setSingleLine(); t.setSelectAllOnFocus(true); t.setContentDescription("Hex color");
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(24), dp(8), dp(24), 0); box.addView(t);
+        Hud.show(Hud.dialog(this).setTitle(title).setMessage("Hex color, like #8F86FF. Dark colors are lightened to stay readable.").setView(box)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("OK", (d, w) -> {
+                    String s = t.getText().toString().trim().replace("#", "");
+                    if (s.matches("[0-9a-fA-F]{6}")) pick(hp, key, 0xFF000000 | Integer.parseInt(s, 16));
+                    else toast("Not a color, use 6 hex digits");
+                }));
+    }
+    private void pick(SharedPreferences hp, String key, int color) { hp.edit().putInt(key, color).remove(Theme.WALLPAPER).apply(); render(); }
 
     /** Home grid columns or rows. Checks the saved layout fits, then asks the launcher to move it, so its own copy of home stays the only writer. */
     private View gridRow(SharedPreferences hp, boolean cols) {

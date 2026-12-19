@@ -11,28 +11,30 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 final class Hud {
-    static final int VIOLET = 0xFF8F86FF, PINK = 0xFFFF2D8A;
     static final String SCANLINES = "scanlines"; // pref in "home", off by default
 
-    /** Chamfered panel: fill, a faint hairline of the line color, and solid brackets over the four cut corners. */
+    /** Panel with cut, rounded or square corners as the theme says: fill, a faint hairline of the line color, and solid brackets over the four corners. */
     static Drawable frame(Context c, int line, int fill) {
         float d = c.getResources().getDisplayMetrics().density;
+        int shape = Theme.now(c).corners;
         return new Drawable() {
             final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             final Path outline = new Path(), brackets = new Path();
             @Override protected void onBoundsChange(Rect b) {
-                float w = 2 * d, cut = 8 * d, leg = 12 * d; // bracket weight, corner cut, bracket leg
+                float w = 2 * d, cut = (shape == Theme.SHARP ? 0 : shape == Theme.ROUNDED ? 16 : 8) * d, leg = 12 * d; // bracket weight, corner cut, bracket leg
                 float l = b.left + w / 2, t = b.top + w / 2, r = b.right - w / 2, bt = b.bottom - w / 2; // strokes stay inside the bounds
                 outline.reset();
-                outline.moveTo(l + cut, t); outline.lineTo(r - cut, t); outline.lineTo(r, t + cut); outline.lineTo(r, bt - cut);
-                outline.lineTo(r - cut, bt); outline.lineTo(l + cut, bt); outline.lineTo(l, bt - cut); outline.lineTo(l, t + cut); outline.close();
+                outline.moveTo(l + cut, t); outline.lineTo(r - cut, t); turn(outline, r, t, r, t + cut); outline.lineTo(r, bt - cut);
+                turn(outline, r, bt, r - cut, bt); outline.lineTo(l + cut, bt); turn(outline, l, bt, l, bt - cut); outline.lineTo(l, t + cut); turn(outline, l, t, l + cut, t); outline.close();
                 brackets.reset();
                 float[][] corners = { { l, t, 1, 1 }, { r, t, -1, 1 }, { r, bt, -1, -1 }, { l, bt, 1, -1 } }; // x, y and the direction inward
                 for (float[] k : corners) {
                     brackets.moveTo(k[0], k[1] + k[3] * (cut + leg)); brackets.lineTo(k[0], k[1] + k[3] * cut);
-                    brackets.lineTo(k[0] + k[2] * cut, k[1]); brackets.lineTo(k[0] + k[2] * (cut + leg), k[1]);
+                    turn(brackets, k[0], k[1], k[0] + k[2] * cut, k[1]); brackets.lineTo(k[0] + k[2] * (cut + leg), k[1]);
                 }
             }
+            /** Goes around the corner at (cx, cy) to (x, y): curved, or straight across the cut. */
+            void turn(Path q, float cx, float cy, float x, float y) { if (shape == Theme.ROUNDED) q.quadTo(cx, cy, x, y); else q.lineTo(x, y); }
             @Override public void draw(Canvas cv) {
                 p.setStyle(Paint.Style.FILL); p.setColor(fill); cv.drawPath(outline, p);
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d); p.setColor(line & 0x00FFFFFF | 0x73000000); cv.drawPath(outline, p);
@@ -66,7 +68,7 @@ final class Hud {
     static AlertDialog show(AlertDialog.Builder b) {
         AlertDialog a = b.create();
         int in = Math.round(16 * b.getContext().getResources().getDisplayMetrics().density);
-        a.getWindow().setBackgroundDrawable(new InsetDrawable(frame(b.getContext(), VIOLET, 0xF20D0E14), in));
+        a.getWindow().setBackgroundDrawable(new InsetDrawable(frame(b.getContext(), Theme.now(b.getContext()).accent, 0xF20D0E14), in));
         a.show();
         return a;
     }
