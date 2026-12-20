@@ -381,7 +381,7 @@ public class LauncherActivity extends Activity {
         else if (home.folders.containsKey(action)) openFolder(action);
         else if (action.startsWith(Slash.SHORTCUT)) repo.startShortcut(action.substring(Slash.SHORTCUT.length()), desk);
         else if (action.startsWith(Loadouts.CUT) && Loadouts.find(Loadouts.list(this, home.loadout), action.substring(Loadouts.CUT.length())) != null) switchLoadout(action.substring(Loadouts.CUT.length()));
-        else Toast.makeText(this, "No longer there, set this cut again in Settings", Toast.LENGTH_SHORT).show();
+        else Toast.makeText(this, "Not in this loadout, or no longer there", Toast.LENGTH_SHORT).show();
     }
     @Override public void onBackPressed() { closeFolder(); showDrawer(false); } // home screen never finishes on back
     @Override protected void onNewIntent(Intent i) {
