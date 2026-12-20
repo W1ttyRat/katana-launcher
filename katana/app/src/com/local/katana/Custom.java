@@ -36,8 +36,7 @@ final class Custom {
             if (field != null) a.put(field, value); // put with null removes
             all.put(key, a.length() == 0 ? null : a);
         } catch (JSONException e) { throw new IllegalStateException(e); }
-        c.getSharedPreferences("home", 0).edit().putString(APPS, all.toString()).apply();
-        sweep(c);
+        if (c.getSharedPreferences("home", 0).edit().putString(APPS, all.toString()).commit()) sweep(c); // the old image goes only once nothing on disk names it
     }
 
     // ---- images ----

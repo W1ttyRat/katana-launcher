@@ -122,8 +122,8 @@ final class Backup {
         // everything is checked by now
         if (!Loadouts.save(c, loadouts)) throw new JSONException("could not save");
         if (!h.saveReplaced()) { Loadouts.save(c, old); throw new JSONException("could not save"); }
-        e.apply(); w.apply();
-        Custom.sweep(c);
+        w.apply();
+        if (e.commit()) Custom.sweep(c); // old images go only once nothing on disk names them
         Loadouts.stamp(c, loadouts);
         return lost;
     }
