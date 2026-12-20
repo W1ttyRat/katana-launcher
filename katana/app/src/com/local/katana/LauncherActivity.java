@@ -105,11 +105,10 @@ public class LauncherActivity extends Activity {
         int last = -1;
         @Override public void onReceive(Context c, Intent i) {
             if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(i.getAction())) { HudWidget.update(c, HudWidget.NEXT); return; }
-            if (started) autoLoadout(); // else onStart catches up
-            if (Intent.ACTION_TIME_TICK.equals(i.getAction())) return;
+            if (Intent.ACTION_TIME_TICK.equals(i.getAction())) { if (started) autoLoadout(); return; } // else onStart catches up
             // plugged flags fit in 4 bits (dock is 8), status values below 8
             int now = (i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 16 + i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) * 8 + i.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
-            if (now != last) { last = now; HudWidget.update(c, HudWidget.BATTERY); }
+            if (now != last) { last = now; HudWidget.update(c, HudWidget.BATTERY); if (started) autoLoadout(); }
         }
     };
 
