@@ -519,7 +519,7 @@ public class LauncherActivity extends Activity {
             startActivity(new Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS));
         }));
     }
-    private void dim(View icon, String key) { icon.setAlpha(Sheath.apps(this).has(key) ? 0.35f : 1); }
+    private void dim(ImageView icon, String key) { icon.setImageAlpha(Sheath.apps(this).has(key) ? 89 : 255); } // the picture only, so the notification dot stays bright
 
     /** Slash for a menu or dialog: clip wipes in a dialog window; a popup menu only gets the blade over its icon. */
     private void slashMenu(View v, boolean clip) { if (Slash.on(this, Slash.MENU)) Slash.play(v, Slash.ms(this), clip, null); }
@@ -1168,7 +1168,7 @@ public class LauncherActivity extends Activity {
         LinearLayout l = (LinearLayout) v;
         icons.bind(a, (ImageView) l.getChildAt(0));
         ((TextView) l.getChildAt(1)).setText(a.label);
-        dim(l.getChildAt(0), a.key);
+        dim((ImageView) l.getChildAt(0), a.key);
         v.setContentDescription(Sheath.apps(this).has(a.key) ? a.label + ", sheathed" : a.label);
         dot(l.getChildAt(0), Collections.singletonList(a.key));
     }
