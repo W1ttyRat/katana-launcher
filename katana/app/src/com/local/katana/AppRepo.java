@@ -1,4 +1,4 @@
-// Loads launchable activities via LauncherApps sorted by label, reports package changes, launches apps, their shortcuts and app info, and remembers recent and hidden apps.
+// Loads launchable activities via LauncherApps sorted by label, with custom names applied, reports package changes, launches apps, their shortcuts and app info, and remembers recent and hidden apps.
 package com.local.katana;
 import android.content.ComponentName;
 import android.content.Context;
@@ -23,20 +23,28 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.json.JSONObject;
 class AppRepo {
     static class App {
         final LauncherActivityInfo info; final String label, key;
-        App(LauncherActivityInfo i) { info = i; label = i.getLabel().toString(); key = i.getComponentName().flattenToString(); }
+        final JSONObject custom; // fields from Custom, empty if none
+        App(LauncherActivityInfo i, JSONObject all) {
+            info = i; key = i.getComponentName().flattenToString();
+            JSONObject o = all.optJSONObject(key);
+            custom = o == null ? new JSONObject() : o;
+            label = custom.optString(Custom.NAME, i.getLabel().toString());
+        }
     }
     static final String HIDDEN = "hidden", RECENT = "recent"; // prefs in "home": keys left out of the app list; last launched keys, newest first, one per line
     private static final int RECENTS = 24; // more than the row shows, so hidden or removed apps leave no gaps
     final List<App> apps = new ArrayList<>();
     final Map<String, App> byKey = new HashMap<>();
+    private final Context c;
     private final SharedPreferences prefs;
     private final LauncherApps la;
     private final LauncherApps.Callback cb;
     AppRepo(Context c, Runnable onChange) {
-        prefs = c.getSharedPreferences("home", 0);
+        this.c = c; prefs = c.getSharedPreferences("home", 0);
         la = c.getSystemService(LauncherApps.class);
         load();
         // shortcut: main profile only, work profile apps are not listed
@@ -50,10 +58,12 @@ class AppRepo {
         };
         la.registerCallback(cb, new Handler(Looper.getMainLooper()));
     }
-    private void load() {
+    /** Reads the apps and their custom looks again. */
+    void load() {
         apps.clear(); byKey.clear();
+        JSONObject custom = Custom.apps(c);
         for (LauncherActivityInfo i : la.getActivityList(null, Process.myUserHandle())) {
-            App a = new App(i); apps.add(a); byKey.put(a.key, a);
+            App a = new App(i, custom); apps.add(a); byKey.put(a.key, a);
         }
         Collator col = Collator.getInstance();
         apps.sort((x, y) -> col.compare(x.label, y.label));

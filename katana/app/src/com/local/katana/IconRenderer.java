@@ -1,16 +1,19 @@
-// Composes each app icon on the glass tile the same way the icon pack does (iconback, icon at 62%, iconupon), with a choice of six rim styles, cached in memory and on disk.
+// Composes each app icon on the glass tile the same way the icon pack does (iconback, icon at 62%, iconupon), with a choice of six rim styles and per-app images, styles and glows, cached in memory and on disk.
 package com.local.katana;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -62,31 +65,37 @@ class IconRenderer {
 
     /** Sets the rendered icon on v; renders off the main thread on a cache miss. */
     void bind(AppRepo.App a, ImageView v) {
-        v.setTag(a.key);
-        Bitmap b = mem.get(style + a.key);
+        String k = style + name(a);
+        v.setTag(k);
+        Bitmap b = mem.get(k);
         if (b != null) { v.setImageBitmap(b); return; }
         v.setImageDrawable(null);
         pool.execute(() -> {
             Bitmap r = get(a);
-            main.post(() -> { if (a.key.equals(v.getTag())) v.setImageBitmap(r); });
+            main.post(() -> { if (k.equals(v.getTag())) v.setImageBitmap(r); });
         });
+    }
+    /** Names an icon by its app and the app's own look, so a changed look is never served from a cache. */
+    private static String name(AppRepo.App a) { // shortcut: files of replaced looks stay until the border style or theme changes, prune by app if they add up
+        return a.key.replace('/', '_') + (a.custom.length() == 0 ? "" : "_" + a.custom.optString(Custom.IMAGE) + "_" + a.custom.optString(Custom.BORDER) + "_" + a.custom.optString(Custom.GLOW));
     }
     private Bitmap get(AppRepo.App a) {
         int s = style;
-        File f = new File(dir, prefix(s) + a.key.replace('/', '_') + ".png");
+        File f = new File(dir, prefix(s) + name(a) + ".png");
         long stamp = Math.max(updated(a.info.getComponentName().getPackageName()), updated(c.getPackageName()));
         Bitmap b = f.lastModified() > stamp ? BitmapFactory.decodeFile(f.getPath()) : null;
         if (b == null) {
-            b = render(a.info.getIcon(0), s);
+            Bitmap own = a.custom.has(Custom.IMAGE) ? BitmapFactory.decodeFile(Custom.file(c, a.custom.optString(Custom.IMAGE)).getPath()) : null;
+            b = render(own == null ? a.info.getIcon(0) : new BitmapDrawable(c.getResources(), own), a.custom.optInt(Custom.BORDER, s), a.custom.optInt(Custom.GLOW));
             try (FileOutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); } catch (Exception ignored) {}
         }
-        mem.put(s + a.key, b);
+        mem.put(s + name(a), b);
         return b;
     }
     private long updated(String pkg) {
         try { return c.getPackageManager().getPackageInfo(pkg, 0).lastUpdateTime; } catch (PackageManager.NameNotFoundException e) { return 0; }
     }
-    private synchronized Bitmap render(Drawable icon, int s) {
+    private synchronized Bitmap render(Drawable icon, int s, int glow) { // glow 0: none
         if (gloss == null) gloss = c.getDrawable(R.drawable.icongloss);
         int app = s == 2 || s == 4 ? appColor(icon) : 0;
         Bitmap b = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
@@ -102,6 +111,12 @@ class IconRenderer {
         int inset = Math.round(SIZE * (1 - 0.62f) / 2); // appfilter scale factor
         icon.setBounds(inset, inset, SIZE - inset, SIZE - inset); icon.draw(cv); // adaptive icons draw masked, legacy as-is
         gloss.setBounds(0, 0, SIZE, SIZE); gloss.draw(cv);
+        if (glow != 0) { // light from the edge inwards: the tile fills the bitmap, outside it there is no room
+            Path tile = new Path(); tile.addRoundRect(new RectF(INSET, INSET, SIZE - INSET, SIZE - INSET), radius(), radius(), Path.Direction.CW);
+            cv.save(); cv.clipPath(tile);
+            p.setMaskFilter(new BlurMaskFilter(14, BlurMaskFilter.Blur.NORMAL)); rim(cv, p, glow, 16); p.setMaskFilter(null);
+            cv.restore(); p.setStyle(Paint.Style.FILL);
+        }
         switch (s) {
             case 0: rim(cv, p, 0x73FFFFFF, 2); break; // same as iconupon.png in the icon pack
             case 1: rim(cv, p, theme.accent, 3); break;

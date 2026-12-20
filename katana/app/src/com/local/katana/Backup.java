@@ -1,4 +1,4 @@
-// Layout backup: home grid, folders, launcher settings and loadouts as one JSON text, and a checked restore of it.
+// Layout backup: home grid, folders, launcher settings, per-app looks and loadouts as one JSON text, and a checked restore of it.
 package com.local.katana;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
@@ -43,6 +43,7 @@ final class Backup {
         for (String k : Slash.CUTS) s.putOpt(k, hp.get(k));
         s.put(AppRepo.HIDDEN, new JSONArray(AppRepo.hidden(c)));
         s.put(Sheath.APPS, Sheath.apps(c));
+        s.put(Custom.APPS, Custom.export(c));
         s.put(HudWidget.UNIT, c.getSharedPreferences("w", 0).getInt(HudWidget.UNIT, 0));
         return new JSONObject().put("katana", 1).put("home", addProviders(c, h.toJson())).put("folders", h.foldersJson()).put("settings", s).put("loadouts", loadouts).toString(1);
     }
@@ -74,7 +75,7 @@ final class Backup {
     }
 
     /** Replaces layout, settings and loadouts (a backup from before loadouts leaves those alone); returns how many widgets have to be added again. Throws, changing nothing, if the text is not a valid backup. */
-    static int restore(Context c, String text) throws JSONException {
+    static int restore(Context c, String text) throws JSONException, java.io.IOException {
         JSONObject o = new JSONObject(text), s = o.getJSONObject("settings");
         if (o.getInt("katana") != 1) throw new JSONException("unknown version");
         HomeStore h = new HomeStore(c);
@@ -116,11 +117,13 @@ final class Backup {
         if (s.has(Sheath.APPS)) e.putString(Sheath.APPS, Sheath.checked(s.getJSONObject(Sheath.APPS))); // a backup from before sheathing leaves it alone
         SharedPreferences.Editor w = c.getSharedPreferences("w", 0).edit();
         choice(w, s, HudWidget.UNIT, indexes(HudWidget.UNITS));
+        if (s.has(Custom.APPS)) e.putString(Custom.APPS, Custom.checked(c, s.getJSONObject(Custom.APPS))); // last, it saves files; an older backup leaves the looks alone
 
         // everything is checked by now
         if (!Loadouts.save(c, loadouts)) throw new JSONException("could not save");
         if (!h.saveReplaced()) { Loadouts.save(c, old); throw new JSONException("could not save"); }
         e.apply(); w.apply();
+        Custom.sweep(c);
         Loadouts.stamp(c, loadouts);
         return lost;
     }

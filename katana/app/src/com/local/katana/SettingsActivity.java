@@ -21,13 +21,9 @@ import android.provider.Settings;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.text.SpannableString;
-import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
-import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -53,12 +49,10 @@ public class SettingsActivity extends Activity {
     static final String ICON = "icon", COLS = "cols", ROWS = "rows"; // icon size in dp; requested grid, applied and cleared by the launcher
     static final int[] SIZES = { 48, 56, 64, 72 };
     private static final String[] SIZE_NAMES = { "Small", "Medium", "Large", "Extra large" };
-    private static final int REQ_EXPORT = 1, REQ_IMPORT = 2, MAX_BACKUP = 1 << 20; // bytes; a real one is a few KB
+    private static final int REQ_EXPORT = 1, REQ_IMPORT = 2, MAX_BACKUP = 16 << 20; // bytes; a few KB, and up to about 90 KB for every custom app image
     private static final String[] COUNTS = { "3", "4", "5", "6", "7", "8" }; // grid columns or rows
 
     private static final int BG =0xFF0D0E14, CARD = 0xFF181922, TEXT = 0xFFECEBF5, SUB = 0xFFA7A5C4;
-    private static final String[] COLOR_NAMES = { "Violet", "Pink", "Cyan", "Blue", "Green", "Amber", "Red", "White" };
-    private static final int[] COLORS = { Theme.VIOLET, Theme.PINK, 0xFF00E5FF, 0xFF5AA2FF, 0xFF3DDC97, 0xFFFFC400, 0xFFFF6B6B, 0xFFFFFFFF };
     private Theme theme; // as of the last render
 
     @Override protected void onCreate(Bundle b) {
@@ -81,7 +75,7 @@ public class SettingsActivity extends Activity {
     }
 
     @Override protected void onDestroy() { repo.close(); super.onDestroy(); }
-    @Override protected void onResume() { super.onResume(); render(); } // statuses change in system screens
+    @Override protected void onResume() { super.onResume(); repo.load(); render(); } // statuses change in system screens, app names in the launcher
 
     private void render() {
         theme = Theme.load(this);
@@ -235,8 +229,7 @@ public class SettingsActivity extends Activity {
     }
     private void done(boolean ok) { if (!ok) toast("Could not save, nothing was changed"); render(); }
     private void askName(String title, String old, Consumer<String> then) {
-        EditText t = ask(title, null, old, "Name", s -> { if (s.isEmpty()) toast("Enter a name"); else then.accept(s); });
-        t.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(HomeStore.MAX_NAME) });
+        Hud.show(Hud.ask(this, title, null, old, "Name", s -> { if (s.isEmpty()) toast("Enter a name"); else then.accept(s); }));
     }
 
     /** What a cut in direction i does: nothing, or an app, one of its shortcuts, a folder, or a loadout. */
@@ -279,9 +272,8 @@ public class SettingsActivity extends Activity {
     private Map<String, String> hiddenApps() {
         Map<String, String> m = new TreeMap<>();
         for (String k : AppRepo.hidden(this)) {
-            ComponentName cn = ComponentName.unflattenFromString(k);
-            try { if (cn != null) m.put(k, getPackageManager().getActivityInfo(cn, 0).loadLabel(getPackageManager()).toString()); }
-            catch (PackageManager.NameNotFoundException e) {} // uninstalled: stays hidden if it comes back
+            AppRepo.App a = repo.byKey.get(k);
+            if (a != null) m.put(k, a.label); // uninstalled: stays hidden if it comes back
         }
         return m;
     }
@@ -379,40 +371,9 @@ public class SettingsActivity extends Activity {
 
     /** Theme color row: a preset or any hex color. Picking one turns wallpaper colors off. */
     private View colorRow(SharedPreferences hp, String key, String title, int def, int shown, boolean wall) {
-        int c = hp.getInt(key, def), n = COLORS.length, found = n;
-        CharSequence[] items = new CharSequence[n + 1];
-        for (int i = 0; i < n; i++) {
-            if (COLORS[i] == c) found = i;
-            SpannableString s = new SpannableString("\u25CF  " + COLOR_NAMES[i]);
-            s.setSpan(new ForegroundColorSpan(COLORS[i]), 0, 1, 0);
-            items[i] = s;
-        }
-        items[n] = "Custom";
-        int at = found;
-        String hex = String.format("#%06X", c & 0xFFFFFF);
-        return row(R.drawable.ic_palette, title, wall ? "From the wallpaper" : at < n ? COLOR_NAMES[at] : hex, true, swatch(shown), () -> Hud.show(Hud.dialog(this).setTitle(title)
-                .setSingleChoiceItems(items, wall ? -1 : at, (d, w) -> {
-                    d.dismiss();
-                    if (w < n) pick(hp, key, COLORS[w]); else customColor(hp, key, title, hex);
-                })));
-    }
-    private void customColor(SharedPreferences hp, String key, String title, String hex) {
-        ask(title, "Hex color, like #8F86FF. Dark colors are lightened to stay readable.", hex, "Hex color", v -> {
-            String s = v.replace("#", "");
-            if (s.matches("[0-9a-fA-F]{6}")) pick(hp, key, 0xFF000000 | Integer.parseInt(s, 16));
-            else toast("Not a color, use 6 hex digits");
-        });
-    }
-    /** Dialog with one text field; then gets the trimmed text on OK. */
-    private EditText ask(String title, String message, String text, String description, Consumer<String> then) {
-        EditText t = new EditText(this);
-        t.setText(text); t.setSingleLine(); t.setSelectAllOnFocus(true); t.setContentDescription(description);
-        FrameLayout box = new FrameLayout(this);
-        box.setPadding(dp(24), dp(8), dp(24), 0); box.addView(t);
-        Hud.show(Hud.dialog(this).setTitle(title).setMessage(message).setView(box)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("OK", (d, w) -> then.accept(t.getText().toString().trim())));
-        return t;
+        int c = hp.getInt(key, def);
+        return row(R.drawable.ic_palette, title, wall ? "From the wallpaper" : Hud.colorName(c), true, swatch(shown), () -> Hud.show(Hud.pickColor(this, title,
+                "Hex color, like #8F86FF. Dark colors are lightened to stay readable.", wall ? null : c, Hud::show, v -> pick(hp, key, v))));
     }
     private void pick(SharedPreferences hp, String key, int color) { hp.edit().putInt(key, color).remove(Theme.WALLPAPER).apply(); render(); }
 

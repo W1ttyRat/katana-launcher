@@ -20,6 +20,7 @@ One APK, `com.local.katana`:
 - New `HomeStore`: home layout (pages, cells, dock, folders, widget placements) persisted as JSON in app files. Cells are numbered page after page, then the dock.
 - `Pager`: swipeable home pages, one `GridLayout` each.
 - `Dots`: notification listener that keeps the package names with a clearable notification.
+- `Custom`: per-app name, image, border style and glow color. Settings are in the "home" prefs, images are 128 px PNG files in `files/custom`, and the backup holds both. They are the same in every loadout.
 - `Backup`: export and checked import of the layout and settings. Location and recent apps are left out.
 - Widget hosting lives in `LauncherActivity`: `AppWidgetHost` + `AppWidgetManager.bindAppWidgetIdIfAllowed`, placements in `widgets.json`.
 - Drawer: swipe-up panel with search field over a blurred/dim wallpaper.
