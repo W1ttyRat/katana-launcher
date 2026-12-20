@@ -201,8 +201,9 @@ class HomeStore {
 
     /** Saves a layout taken over with replace and makes every older copy stale. */
     boolean saveReplaced() {
+        if (!save()) return false; // the old layout stays in use, so its copies must still be able to save
         version = ++latest;
-        return save();
+        return true;
     }
 
     private void readFolders(JSONArray a) throws JSONException {
