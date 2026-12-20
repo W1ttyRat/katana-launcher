@@ -138,6 +138,16 @@ adb shell settings put system accelerometer_rotation 1
 - Uninstall the app on a cut, then draw it. Expect only a message, and "Unavailable, tap to set again" in Settings. Pick "Nothing": expect "Not set".
 - Force-stop and reopen: expect the cuts kept. Export, clear them, import: expect them back.
 
+## 16. Loadouts
+
+- Settings > Loadouts > New loadout, name it. Expect it in use, with the same home screen as before.
+- Change its accent and icon border, move icons, remove a widget, add another. Switch to Main and back, from Settings and from the home long-press menu. Expect both setups as they were left, with folders and working widgets.
+- Force-stop, reopen, switch again. Expect nothing lost.
+- Set a cut to a loadout and draw it. Rename the loadout: expect the cut to follow. Delete it: expect only a message.
+- Set one loadout for when charging starts and one for when it stops. Plug in and out on the home screen, then inside another app. Expect the switch at once, or on the way back home.
+- Set a daily time one minute ahead and wait on the home screen. Expect the switch. Setting a time that has passed today must not switch right away.
+- Export, delete a loadout, import. Expect it back. Import a backup from before loadouts: expect the loadouts kept.
+
 ## Results
 
 One row per run. List only steps that failed or need a note.
