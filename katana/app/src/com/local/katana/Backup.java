@@ -42,6 +42,7 @@ final class Backup {
         for (String k : TOGGLES) s.putOpt(k, hp.get(k));
         for (String k : Slash.CUTS) s.putOpt(k, hp.get(k));
         s.put(AppRepo.HIDDEN, new JSONArray(AppRepo.hidden(c)));
+        s.put(Sheath.APPS, Sheath.apps(c));
         s.put(HudWidget.UNIT, c.getSharedPreferences("w", 0).getInt(HudWidget.UNIT, 0));
         return new JSONObject().put("katana", 1).put("home", addProviders(c, h.toJson())).put("folders", h.foldersJson()).put("settings", s).put("loadouts", loadouts).toString(1);
     }
@@ -112,6 +113,7 @@ final class Backup {
         Set<String> hidden = new HashSet<>();
         for (int i = 0; i < s.getJSONArray(AppRepo.HIDDEN).length(); i++) hidden.add(s.getJSONArray(AppRepo.HIDDEN).getString(i));
         e.putStringSet(AppRepo.HIDDEN, hidden);
+        if (s.has(Sheath.APPS)) e.putString(Sheath.APPS, Sheath.checked(s.getJSONObject(Sheath.APPS))); // a backup from before sheathing leaves it alone
         SharedPreferences.Editor w = c.getSharedPreferences("w", 0).edit();
         choice(w, s, HudWidget.UNIT, indexes(HudWidget.UNITS));
 

@@ -59,7 +59,7 @@ import java.util.List;
 import org.json.JSONObject;
 public class LauncherActivity extends Activity {
     private static final int HOST_ID = 1024, REQ_BIND = 1, REQ_CONFIG = 2;
-    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003, HIDE = 1004; // app menu items; shortcuts use 0..n
+    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003, HIDE = 1004, SHEATHE = 1005, LIMIT = 1006; // app menu items; shortcuts use 0..n
     private static final String RAIL = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private AppRepo repo;
     private IconRenderer icons;
@@ -257,7 +257,7 @@ public class LauncherActivity extends Activity {
         search = searchBox("Search", EditorInfo.IME_ACTION_GO, () -> { filter(); list.setAdapter(drawerAdapter); }); // back to the top; setSelection loses to the position GridView restores after a data change
         search.setOnEditorActionListener((v, id, e) -> { // enter launches the first match
             if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true; // hardware enter sends down and up
-            if (!shown.isEmpty()) { repo.launch(shown.get(0), v); showDrawer(false); }
+            if (!shown.isEmpty()) { AppRepo.App a = shown.get(0); guard(a.key, () -> { repo.launch(a, v); showDrawer(false); }); }
             return true;
         });
 
@@ -382,9 +382,12 @@ public class LauncherActivity extends Activity {
 
     private void runCut(String action) {
         AppRepo.App a = repo.byKey.get(action);
-        if (a != null) repo.launch(a, desk);
+        if (a != null) guard(a.key, () -> repo.launch(a, desk));
         else if (home.folders.containsKey(action)) openFolder(action);
-        else if (action.startsWith(Slash.SHORTCUT)) repo.startShortcut(action.substring(Slash.SHORTCUT.length()), desk);
+        else if (action.startsWith(Slash.SHORTCUT)) {
+            String s = action.substring(Slash.SHORTCUT.length());
+            guard(Sheath.in(this, s.substring(0, s.indexOf('/'))), () -> repo.startShortcut(s, desk));
+        }
         else if (action.startsWith(Loadouts.CUT) && Loadouts.find(Loadouts.list(this, home.loadout), action.substring(Loadouts.CUT.length())) != null) switchLoadout(action.substring(Loadouts.CUT.length()));
         else Toast.makeText(this, "Not in this loadout, or no longer there", Toast.LENGTH_SHORT).show();
     }
@@ -459,9 +462,65 @@ public class LauncherActivity extends Activity {
     private void launch(AppRepo.App a, View v, Runnable after) {
         if (Slash.running.containsKey(v)) return; // a second tap mid-slash would launch twice
         Runnable go = () -> { repo.launch(a, v); if (after != null) after.run(); };
-        if (Slash.on(this, Slash.LAUNCH)) Slash.play(v, Slash.ms(this) * 3 / 5, false, go); // ~150 ms at the default speed
+        if (Sheath.apps(this).has(a.key)) guard(a.key, go); // has a slash of its own
+        else if (Slash.on(this, Slash.LAUNCH)) Slash.play(v, Slash.ms(this) * 3 / 5, false, go); // ~150 ms at the default speed
         else go.run();
     }
+
+    /** Runs open, for a sheathed app only after a slash across its icon or the Open button, and not once its daily limit is used up. key may be null. */
+    private void guard(String key, Runnable open) {
+        org.json.JSONObject sheathed = Sheath.apps(this);
+        AppRepo.App a = key == null ? null : repo.byKey.get(key);
+        if (a == null || !sheathed.has(key)) { open.run(); return; }
+        int limit = sheathed.optInt(key);
+        String use = "";
+        if (limit > 0 && !Sheath.access(this)) use = "\n\nThe daily limit is off until Katana has usage access.";
+        else if (limit > 0) {
+            int used = Sheath.usedToday(this, a.info.getComponentName().getPackageName());
+            use = "\n\n" + used + " of " + limit + " min used today.";
+            if (used >= limit) {
+                show(Hud.dialog(this).setTitle(a.label).setMessage("Daily limit reached: " + used + " of " + limit + " min. It opens again tomorrow.").setPositiveButton("OK", null));
+                return;
+            }
+        }
+        ImageView icon = new ImageView(this); icons.bind(a, icon);
+        FrameLayout box = new FrameLayout(this); // wider than the icon, so a stroke can start and end beside it
+        box.addView(icon, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
+        box.setMinimumHeight(dp(176));
+        AlertDialog d = show(Hud.dialog(this).setTitle(a.label).setMessage("Sheathed. Slash across the icon to open it." + use).setView(box)
+                .setPositiveButton("Open", (x, w) -> open.run()).setNegativeButton("Cancel", null));
+        box.setOnTouchListener(new View.OnTouchListener() {
+            float x, y; Slash.Blade blade; boolean done;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (done) return true;
+                int act = e.getActionMasked();
+                if (act == MotionEvent.ACTION_DOWN) {
+                    x = e.getX(); y = e.getY();
+                    blade = getSystemService(android.os.PowerManager.class).isPowerSaveMode() ? null : new Slash.Blade(v);
+                } else if (act == MotionEvent.ACTION_MOVE) { if (blade != null) blade.follow(x, y, e.getX(), e.getY()); }
+                else if (act == MotionEvent.ACTION_UP && Sheath.across(x, y, e.getX(), e.getY(), v.getWidth() / 2f, v.getHeight() / 2f, dp(48))) {
+                    done = true;
+                    int ms = blade == null ? 0 : Slash.ms(LauncherActivity.this);
+                    if (blade != null) blade.burst(ms);
+                    v.postDelayed(() -> { if (d.isShowing()) { d.dismiss(); open.run(); } }, ms); // Home or Cancel may have closed it
+                } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { if (blade != null) blade.remove(); }
+                return true;
+            }
+        });
+    }
+
+    /** Picks a sheathed app's daily limit, then asks for usage access if that is missing. */
+    private void limitMenu(AppRepo.App a) {
+        int[] min = { 0, 15, 30, 60, 120 };
+        show(Hud.dialog(this).setTitle("Daily limit for " + a.label).setItems(new String[] { "No limit", "15 min", "30 min", "1 hour", "2 hours" }, (d, i) -> {
+            Sheath.set(this, a.key, min[i]);
+            if (i == 0 || Sheath.access(this)) return;
+            Toast.makeText(this, "Allow usage access for Katana to count the time", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        }));
+    }
+    private void dim(View icon, String key) { icon.setAlpha(Sheath.apps(this).has(key) ? 0.35f : 1); }
+
     /** Slash for a menu or dialog: clip wipes in a dialog window; a popup menu only gets the blade over its icon. */
     private void slashMenu(View v, boolean clip) { if (Slash.on(this, Slash.MENU)) Slash.play(v, Slash.ms(this), clip, null); }
 
@@ -532,7 +591,7 @@ public class LauncherActivity extends Activity {
             AppRepo.App a = repo.byKey.get(k);
             if (a == null) continue;
             if (g.getChildCount() == 4) break;
-            ImageView i = new ImageView(this); icons.bind(a, i);
+            ImageView i = new ImageView(this); icons.bind(a, i); dim(i, k);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(); lp.width = lp.height = dp(icon - 14) / 2;
             g.addView(i, lp);
         }
@@ -1023,7 +1082,7 @@ public class LauncherActivity extends Activity {
 
     // ---- app menu ----
 
-    /** Shortcuts, then add/remove, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
+    /** Shortcuts, then add/remove, sheathe, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
     private void appMenu(View v, AppRepo.App a, Runnable unpin, Runnable dragIt) {
         v.getParent().requestDisallowInterceptTouchEvent(true); // keep the finger's moves coming to the icon, not to a scrolling list
         PopupMenu m = new PopupMenu(this, v);
@@ -1033,18 +1092,23 @@ public class LauncherActivity extends Activity {
         for (int i = 0; i < sc.size(); i++) mm.add(0, i, i, sc.get(i).getShortLabel()).setIcon(repo.shortcutIcon(sc.get(i), dpi));
         if (unpin == null) mm.add(1, ADD, 100, "Add to home"); else mm.add(1, REMOVE, 100, "Remove"); // order: after the shortcuts
         if (unpin == null) mm.add(1, HIDE, 101, "Hide from app list");
+        boolean sheathed = Sheath.apps(this).has(a.key);
+        mm.add(1, SHEATHE, 101, sheathed ? "Unsheathe" : "Sheathe");
+        if (sheathed) mm.add(1, LIMIT, 101, "Daily limit");
         mm.add(1, INFO, 101, "App info");
         if ((a.info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0) mm.add(1, UNINSTALL, 102, "Uninstall");
         m.setForceShowIcon(true);
         m.setOnMenuItemClickListener(it -> {
             int id = it.getItemId();
-            if (id < sc.size()) repo.startShortcut(sc.get(id), v);
+            if (id < sc.size()) guard(a.key, () -> repo.startShortcut(sc.get(id), v));
             else if (id == ADD) addToHome(a);
             else if (id == REMOVE) { unpin.run(); home.save(); buildGrid(); }
             else if (id == HIDE) { AppRepo.hide(this, a.key, true); filter(); Toast.makeText(this, "Hidden, undo in Settings > Hidden apps", Toast.LENGTH_SHORT).show(); }
+            else if (id == SHEATHE) { Sheath.set(this, a.key, sheathed ? null : 0); filter(); buildGrid(); if (folderKey != null) fillFolder(); }
+            else if (id == LIMIT) limitMenu(a);
             else if (id == INFO) repo.appInfo(a, v);
             else startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.info.getComponentName().getPackageName(), null)));
-            if (id != ADD && id != HIDE) {
+            if (id != ADD && id != HIDE && id != SHEATHE && id != LIMIT) {
                 String k = folderKey;
                 showDrawer(false); closeFolder();
                 if (id == REMOVE && k != null && home.folders.containsKey(k)) openFolder(k); // show what is left
@@ -1104,7 +1168,8 @@ public class LauncherActivity extends Activity {
         LinearLayout l = (LinearLayout) v;
         icons.bind(a, (ImageView) l.getChildAt(0));
         ((TextView) l.getChildAt(1)).setText(a.label);
-        v.setContentDescription(a.label);
+        dim(l.getChildAt(0), a.key);
+        v.setContentDescription(Sheath.apps(this).has(a.key) ? a.label + ", sheathed" : a.label);
         dot(l.getChildAt(0), Collections.singletonList(a.key));
     }
 

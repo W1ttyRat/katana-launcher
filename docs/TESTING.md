@@ -156,6 +156,15 @@ adb shell settings put system accelerometer_rotation 1
 - Turn on Weather and Time of day. Expect a glow in rain, snow, fog or storm, else by the hour, and none by day in clear weather.
 - With the pulse on, open the app list or another app. Expect no glow there, and no frames drawn by Katana (`adb shell dumpsys gfxinfo com.local.katana`).
 
+## 18. Sheathed apps
+
+- Long-press an app, tap "Sheathe". Expect it dimmed on home, in the dock, in its folder, on the folder's tile and in the app list, also after a force-stop. "Unsheathe" brings it back.
+- Tap it in each of those places, open it with Enter from search, with a cut, and through one of its shortcuts. Expect the slash dialog every time.
+- Slash across the icon: expect the app to open. A tap, a short stroke or one beside the icon does nothing. The Open button opens it, also with TalkBack. Cancel and Home close the dialog.
+- Without usage access, set a daily limit. Expect the usage access page, and the app still opening after a slash until access is allowed.
+- Allow access. Expect the minutes used in the dialog, and no way to open the app once the limit is reached.
+- Export, unsheathe, import. Expect it sheathed again with its limit.
+
 ## Results
 
 One row per run. List only steps that failed or need a note.
