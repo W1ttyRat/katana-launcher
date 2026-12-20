@@ -1,4 +1,4 @@
-// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, loadouts, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, blade slash toggles and speed, and what a cut across the home screen does. Opened from the home long-press menu.
+// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, loadouts, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, reactive glow toggles, blade slash toggles and speed, and what a cut across the home screen does. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -169,6 +169,12 @@ public class SettingsActivity extends Activity {
                         .setNegativeButton("Cancel", null)
                         // any type: some file apps don't label .json files as JSON, and the content is checked anyway
                         .setPositiveButton("Choose file", (d, w) -> pickFile(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), REQ_IMPORT)))));
+
+        section("Reactive glow",
+                toggle(hp, Reactive.LOW, hp.getBoolean(Reactive.LOW, false), "Low battery", "Red edges until you charge"),
+                toggle(hp, Reactive.CHARGE, hp.getBoolean(Reactive.CHARGE, false), "Charging", "Edges pulse in the glow color, still in power saving"),
+                toggle(hp, Reactive.WEATHER, hp.getBoolean(Reactive.WEATHER, false), "Weather", "Rain, snow, fog and storms; needs the location"),
+                toggle(hp, Reactive.TIME, hp.getBoolean(Reactive.TIME, false), "Time of day", "Morning, evening and night"));
 
         int speed = 0;
         for (int i = 0; i < Slash.MS.length; i++) if (Slash.MS[i] == Slash.ms(this)) speed = i;

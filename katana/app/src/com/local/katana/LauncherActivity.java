@@ -83,6 +83,7 @@ public class LauncherActivity extends Activity {
     private LinearLayout recent; // recently used apps above the list
     private EditText search;
     private TextView remove, bubble;
+    private Reactive reactive; // edge glow behind the home screen
     private View scan, footprint; // scanline overlay; drop target outline
     private final List<AppRepo.App> shown = new ArrayList<>(); // app list filtered by the search text
     private boolean drawerOpen, railTouch;
@@ -105,10 +106,11 @@ public class LauncherActivity extends Activity {
         int last = -1;
         @Override public void onReceive(Context c, Intent i) {
             if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(i.getAction())) { HudWidget.update(c, HudWidget.NEXT); return; }
-            if (Intent.ACTION_TIME_TICK.equals(i.getAction())) { if (started) autoLoadout(); return; } // else onStart catches up
+            if (Intent.ACTION_TIME_TICK.equals(i.getAction())) { if (started && !autoLoadout()) react(); return; } // else onStart catches up
+            if (android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(i.getAction())) { react(); return; }
             // plugged flags fit in 4 bits (dock is 8), status values below 8
             int now = (i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 16 + i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) * 8 + i.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
-            if (now != last) { last = now; HudWidget.update(c, HudWidget.BATTERY); if (started) autoLoadout(); }
+            if (now != last) { last = now; HudWidget.update(c, HudWidget.BATTERY); if (started && !autoLoadout()) react(); }
         }
     };
 
@@ -139,6 +141,7 @@ public class LauncherActivity extends Activity {
         IntentFilter live = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         live.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
         live.addAction(Intent.ACTION_TIME_TICK); // every minute while the screen is on
+        live.addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         registerReceiver(hudLive, live);
 
         FrameLayout root = new FrameLayout(this);
@@ -155,6 +158,8 @@ public class LauncherActivity extends Activity {
                 return r;
             }
         };
+        reactive = new Reactive(this);
+        root.addView(reactive, new FrameLayout.LayoutParams(-1, -1));
         root.addView(desk, new FrameLayout.LayoutParams(-1, -1));
         int pad = dp(8);
         pager = new Pager(this, () -> pageDots.invalidate());
@@ -404,6 +409,7 @@ public class LauncherActivity extends Activity {
         if (autoLoadout()) return;
         if (hp.getInt(SettingsActivity.ICON, 56) != iconDp || !Theme.load(this).id.equals(theme.id)) { recreate(); return; }
         scan.setVisibility(hp.getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
+        react();
         int rim = hp.getInt("rim", 0); // may have changed in SettingsActivity
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
         filter(); // apps may have been unhidden in SettingsActivity
@@ -414,14 +420,24 @@ public class LauncherActivity extends Activity {
         super.onRestart();
         if (!drawerOpen && Slash.on(this, Slash.HOME)) Slash.play(desk, Slash.ms(this), true, null);
     }
-    @Override protected void onStop() { started = false; host.stopListening(); super.onStop(); }
+    @Override protected void onStop() { started = false; reactive.still(); host.stopListening(); super.onStop(); }
     @Override protected void onDestroy() { if (Dots.onChange == dotsChanged) Dots.onChange = null; unregisterReceiver(hudLive); repo.close(); icons.close(); super.onDestroy(); }
+
+    /** Matches the edge glow and the dock frame to the state of the phone; the app list hides the glow. */
+    private void react() {
+        if (!started) return; // onStart catches up
+        if (drawerOpen) { reactive.still(); reactive.setVisibility(View.GONE); return; }
+        int old = reactive.color;
+        reactive.update();
+        if (reactive.color != old) dock.setBackground(Hud.frame(this, reactive.color == 0 ? theme.accent : reactive.color, theme.glass(0x66)));
+    }
 
     private void showDrawer(boolean show) {
         if (show == drawerOpen) return;
         drawerOpen = show;
         blur(show);
         desk.animate().alpha(show ? 0 : 1).setDuration(200);
+        react();
         if (show) {
             search.setText(""); // also scrolls to the top
             drawer.setVisibility(View.VISIBLE);

@@ -148,6 +148,14 @@ adb shell settings put system accelerometer_rotation 1
 - Set a daily time one minute ahead and wait on the home screen. Expect the switch. Setting a time that has passed today must not switch right away.
 - Export, delete a loadout, import. Expect it back. Import a backup from before loadouts: expect the loadouts kept.
 
+## 17. Reactive glow
+
+- Settings > Reactive glow: all four are off on a fresh install, and the home screen looks as before.
+- Turn on Low battery, then `adb shell dumpsys battery unplug` and `adb shell dumpsys battery set level 5`. Expect red edges and a red dock frame. `adb shell dumpsys battery reset`: expect the normal look back.
+- Turn on Charging and plug in. Expect a slow pulse that stops, but keeps its color, in power saving, and ends when unplugged or full.
+- Turn on Weather and Time of day. Expect a glow in rain, snow, fog or storm, else by the hour, and none by day in clear weather.
+- With the pulse on, open the app list or another app. Expect no glow there, and no frames drawn by Katana (`adb shell dumpsys gfxinfo com.local.katana`).
+
 ## Results
 
 One row per run. List only steps that failed or need a note.
