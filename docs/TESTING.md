@@ -87,6 +87,9 @@ adb shell settings put system accelerometer_rotation 1
 - Plug in the charger: expect "CHARGING" and the lit segments pulsing; unplug: expect a still bar.
 - Set or change an alarm in the clock app, go home: expect HUD next alarm to show it (weekday added when not today).
 - Long-press a HUD widget, drop in place, Style: change text size, alignment, accent and fields. Expect each change at once. Turning on "Calendar event" asks for calendar access; after allowing, expect the next event when it is sooner than the alarm.
+- Add HUD custom. Style > Fields: add every field, move some up and down, remove one. Expect the widget to follow at once and all text to fit at 2x1, 3x2 and full width.
+- Add Steps: expect the activity permission prompt only then. Deny it: expect "STEPS NO ACCESS". Remove and add it again, allow: expect a count that rises while walking with the home screen open.
+- With Network speed shown, start a download and go home: expect the numbers to change every 3 seconds.
 - Move and resize each one, then force-stop and press Home: expect place, size and style kept.
 
 ## 10. Home pages

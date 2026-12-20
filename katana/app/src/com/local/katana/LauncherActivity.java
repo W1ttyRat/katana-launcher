@@ -83,6 +83,7 @@ public class LauncherActivity extends Activity {
     private LinearLayout recent; // recently used apps above the list
     private EditText search;
     private TextView remove, bubble;
+    private final HudLive live = new HudLive(this); // steps, memory and network speed in custom HUD widgets
     private Reactive reactive; // edge glow behind the home screen
     private View scan, footprint; // scanline overlay; drop target outline
     private final List<AppRepo.App> shown = new ArrayList<>(); // app list filtered by the search text
@@ -419,13 +420,14 @@ public class LauncherActivity extends Activity {
         if (rim != icons.style) { icons.setStyle(rim); buildGrid(); drawerAdapter.notifyDataSetChanged(); }
         filter(); // apps may have been unhidden in SettingsActivity
         HudWidget.update(this, HudWidget.NEXT); // calendar events have no broadcast; coming home refreshes them
+        live.start();
     }
-    @Override public void onRequestPermissionsResult(int req, String[] p, int[] g) { HudWidget.update(this, HudWidget.NEXT); } // calendar access from the HUD style menu
+    @Override public void onRequestPermissionsResult(int req, String[] p, int[] g) { HudWidget.update(this, HudWidget.NEXT); } // calendar or activity access from the HUD style menu
     @Override protected void onRestart() { // back from an app or the lock screen: home wipes in along the slash
         super.onRestart();
         if (!drawerOpen && Slash.on(this, Slash.HOME)) Slash.play(desk, null, Slash.ms(this), true, null);
     }
-    @Override protected void onStop() { started = false; reactive.still(); host.stopListening(); super.onStop(); }
+    @Override protected void onStop() { started = false; live.stop(); reactive.still(); host.stopListening(); super.onStop(); }
     @Override protected void onDestroy() { if (Dots.onChange == dotsChanged) Dots.onChange = null; unregisterReceiver(hudLive); repo.close(); icons.close(); super.onDestroy(); }
 
     /** Matches the edge glow and the dock frame to the state of the phone; the app list hides the glow. */
