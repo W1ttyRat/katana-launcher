@@ -14,21 +14,35 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
   <img src="docs/images/app-list.jpg" width="32%" alt="App list with recently used apps on top, the A-Z letter rail on the right and the settings gear next to search">
 </p>
 
+## In action
+
+| Find an app | Cut to open | Switch loadout | Sheathed app |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/app-list.gif" width="200" alt="Swiping up to open the app list and searching for an app"> | <img src="docs/images/cut-gesture.gif" width="200" alt="A diagonal cut across the home screen opening the calculator"> | <img src="docs/images/loadout.gif" width="200" alt="A diagonal cut switching from the violet Main loadout to the cyan Night loadout"> | <img src="docs/images/sheathed.gif" width="200" alt="Tapping a dimmed icon and slashing across it to open the app"> |
+| Swipe up for all apps, then type to search. | Draw a diagonal cut to open an app, shortcut or folder. | Change layout, dock, colors and icon borders at once. | Distracting apps open only after a slash or a tap on Open. |
+
+| App menu | Custom apps | Reactive glow |
+|:---:|:---:|:---:|
+| <img src="docs/images/app-menu.jpg" width="260" alt="Long-press menu of Chrome with its shortcuts, Remove, Customize, Sheathe and App info"> | <img src="docs/images/custom-apps.jpg" width="260" alt="Three apps with their own names, borders and glow colors"> | <img src="docs/images/reactive-glow.jpg" width="260" alt="Screen edges and dock frame glowing pink while charging"> |
+| Long-press an app for its shortcuts and options. | Give an app its own name, image, border and glow. | The edges react to battery, charging, weather and time. |
+
+The cut, loadout and sheathed clips are slowed down.
+
 ## Features
 
-- **Home screen:** up to 9 pages to swipe between, adjustable grid (3 to 8 columns and rows), 4-slot dock, folders, drag and drop, and app menus with shortcuts.
-- **App list:** swipe up for all apps, with recently used apps in the top row, search and a settings button at the bottom and an A-Z rail on the side. Apps can be hidden from it.
-- **Notification dots:** a dot on apps and folders with unread notifications, off until you allow notification access. Only app names are read, and nothing leaves the phone.
-- **Sheathed apps:** distracting apps look dimmed and open only after a slash across the icon or a tap on Open, with an optional daily time limit.
-- **Loadouts:** keep named setups such as Work or Night, each with its own layout, dock, colors and icon border. Switch by hand, with a cut gesture, at a time of day or when charging starts or stops.
-- **Backup:** export the home screen, folders, settings, custom apps and loadouts to a file and import it again.
-- **Widgets:** Katana's own, plus widgets from any other app, picked from a searchable list with app icons. Move and resize them on the grid.
+- **Home screen:** up to 9 pages, 3 to 8 columns and rows, a 4-slot dock, folders, and drag and drop.
+- **App list:** recently used apps on top, search at the bottom and an A-Z rail on the side. Apps can be hidden from it.
+- **Cut gestures:** four directions, each set to an app, app shortcut, folder or loadout.
+- **Loadouts:** switch by hand, with a cut, at a time of day or when charging starts or stops.
+- **Sheathed apps:** with an optional daily time limit.
+- **Custom apps:** name, image, border style, glow color and slash style per app. Each one can be reset.
+- **Notification dots:** on apps and folders, off until you allow notification access. Only app names are read, and nothing leaves the phone.
+- **Widgets:** six of Katana's own, plus widgets from any other app. Move and resize them on the grid.
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
-- **Custom apps:** give any app its own name, image, border style, glow color and slash style from its long-press menu. Each one can be reset.
-- **Themes:** change the accent and glow color, take both from the wallpaper, and set glass opacity and corner shape. One tap resets it all.
-- **Blade slash:** a fast glowing cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed, color, angle and sparks are adjustable. Haptics and a sound are optional.
-- **Cut gestures:** draw a quick diagonal cut across the home screen to open an app, an app shortcut or a folder, or to switch loadouts. Each of the four directions is set in Settings. A direction that is set also catches page swipes, app list swipes and scrolling in a widget that are slanted that way, so keep those straight.
-- **Reactive glow:** the screen edges and dock frame can turn red on low battery, pulse while charging, and follow the weather and time of day. Each one is off until you turn it on in Settings.
+- **Themes:** accent and glow color, or both from the wallpaper, plus glass opacity and corner shape. One tap resets it all.
+- **Blade slash:** plays when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed, color, angle and sparks are adjustable. Haptics and a sound are optional.
+- **Reactive glow:** red on low battery, a pulse while charging, and colors for weather and time of day. Each one is off until you turn it on.
+- **Backup:** export the home screen, folders, settings, custom apps and loadouts to a file and import it again.
 - **Scanlines:** optional faint lines over the home screen, off by default.
 
 ## Widgets
@@ -67,6 +81,8 @@ The APK also works as an icon theme in Nova Launcher, with the white hairline st
 </p>
 
 Long-press an empty spot on the home screen to add a widget, add or remove a page, or open Settings. When the home screen is full, the next app or widget you add gets a new page by itself. To move an icon or widget to another page, drag it to the side of the screen and hold it there. Settings also opens from the gear next to search in the app list, or from the Katana Settings app.
+
+Cut gestures are set in Settings > Cut gestures. A direction that is set also catches page swipes, app list swipes and scrolling in a widget that are slanted that way, so keep those straight.
 
 To hide an app, long-press it in the app list. Settings > Hidden apps brings it back.
 
