@@ -11,7 +11,7 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 <p align="center">
   <img src="docs/images/home.jpg" width="32%" alt="Home screen with clock, battery and weather widgets, glass app icons, a folder and the dock">
   <img src="docs/images/widgets.jpg" width="32%" alt="All six Katana widgets placed on the home grid">
-  <img src="docs/images/app-list.jpg" width="32%" alt="App list filtered by a search, with the A-Z letter rail on the right and the settings gear next to search">
+  <img src="docs/images/app-list.jpg" width="32%" alt="App list with recently used apps on top, the A-Z letter rail on the right and the settings gear next to search">
 </p>
 
 ## Features
@@ -62,7 +62,7 @@ The APK also works as an icon theme in Nova Launcher, with the white hairline st
 
 <p align="center">
   <img src="docs/images/folder.jpg" width="32%" alt="Open folder on a glass panel over the dimmed home screen">
-  <img src="docs/images/settings.jpg" width="32%" alt="Katana settings with system and appearance options">
+  <img src="docs/images/settings.jpg" width="32%" alt="Katana settings with accent color, glow color, glass opacity and other appearance options">
   <img src="docs/images/icon-border.jpg" width="32%" alt="Icon border picker in a HUD-framed dialog">
 </p>
 
@@ -76,9 +76,23 @@ Settings > Notification dots opens the notification access page. If Android call
 
 Importing a backup replaces the current layout. Widgets come back only if they are still on the home screen or in a loadout, so on a new phone they have to be added again.
 
+## Blade slash
+
+<p align="center">
+  <img src="docs/images/slash.jpg" width="32%" alt="A glowing pink cut with sparks opening up the home screen">
+</p>
+
+The cut that plays when you return home, caught halfway.
+
 ## Theme
 
-The default colors. Settings > Appearance changes them, see [Theme and palette](docs/THEME.md).
+<p align="center">
+  <img src="docs/images/theme-cyan.jpg" width="32%" alt="Home screen with a cyan accent and amber glow">
+  <img src="docs/images/theme-green.jpg" width="32%" alt="Home screen with a green accent, cyan glow, sharp corners and accent-colored icon borders">
+  <img src="docs/images/theme-red.jpg" width="32%" alt="Home screen with a red accent, orange glow and icon borders in each app's color">
+</p>
+
+Accent, glow, corners and icon borders can all be changed in Settings > Appearance. The table lists the default colors, see [Theme and palette](docs/THEME.md).
 
 | Background | Surface | Lavender | Violet glow | Hot pink | Eye red |
 |---|---|---|---|---|---|
