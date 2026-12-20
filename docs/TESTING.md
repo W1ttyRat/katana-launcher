@@ -165,6 +165,16 @@ adb shell settings put system accelerometer_rotation 1
 - Allow access. Expect the minutes used in the dialog, and no way to open the app once the limit is reached.
 - Export, unsheathe, import. Expect it sheathed again with its limit.
 
+## 19. Custom apps
+
+- Long-press an app, tap "Customize". Set a name, an image, a border and a glow. Expect each on home, in the dock, in a folder and on its tile, in the app list and in the recent row, and the dialog to come back after each change.
+- Search the custom name. Expect the app. Expect it sorted under that name in the app list.
+- Pick something that is not an image, if the picker allows it, or cancel the picker. Expect no change.
+- Reset one field, then "Reset all". Expect the normal look back, without old icons left over.
+- Change the border style in Settings. Expect apps with their own border to keep it.
+- Force-stop and reopen, reboot, and install an update of the app. Expect the custom look kept.
+- Export, "Reset all", import. Expect everything back, the image included. Import a backup from before custom apps: expect the custom looks left alone.
+
 ## Results
 
 One row per run. List only steps that failed or need a note.

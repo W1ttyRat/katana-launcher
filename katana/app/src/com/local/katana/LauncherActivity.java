@@ -58,8 +58,8 @@ import java.util.Collections;
 import java.util.List;
 import org.json.JSONObject;
 public class LauncherActivity extends Activity {
-    private static final int HOST_ID = 1024, REQ_BIND = 1, REQ_CONFIG = 2;
-    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003, HIDE = 1004, SHEATHE = 1005, LIMIT = 1006; // app menu items; shortcuts use 0..n
+    private static final int HOST_ID = 1024, REQ_BIND = 1, REQ_CONFIG = 2, REQ_IMAGE = 3;
+    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003, HIDE = 1004, SHEATHE = 1005, LIMIT = 1006, CUSTOMIZE = 1007; // app menu items; shortcuts use 0..n
     private static final String RAIL = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private AppRepo repo;
     private IconRenderer icons;
@@ -97,6 +97,8 @@ public class LauncherActivity extends Activity {
     private boolean mayCut, cutting; // this touch can still become a cut; it is one, and nothing else gets it
     private Slash.Blade blade; // follows the cut; null in power saving
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
+    private String imageFor; // key of the app an image is being picked for
+    private int reading; // picked images still being read
     private AlertDialog dialog; // last one opened, see show
     private boolean dragging, started;
     private float dragX, dragY; // where the drag started on desk
@@ -129,14 +131,14 @@ public class LauncherActivity extends Activity {
         labelDp = Math.min(Math.max(72, icon + 8), cellW + 4);
         widgets =AppWidgetManager.getInstance(this);
         host = new AppWidgetHost(this, HOST_ID);
-        if (b != null) pending = b.getIntArray("pending"); // recreated while a widget was being bound or configured
+        if (b != null) { pending = b.getIntArray("pending"); imageFor = b.getString("imageFor"); } // recreated while a widget was being bound or configured, or an image picked
         java.util.Set<Integer> others = Loadouts.widgetIds(this, home.loadout);
         for (int id : host.getAppWidgetIds()) { // free ids left by an interrupted add or a deleted loadout
             boolean used = others.contains(id) || pending != null && pending[0] == id;
             for (int[] w : home.widgets) used |= w[0] == id;
             if (!used) host.deleteAppWidgetId(id);
         }
-        repo = new AppRepo(this, () -> { icons.clear(); filter(); buildGrid(); if (folderKey != null) fillFolder(); });
+        repo = new AppRepo(this, () -> { icons.clear(); redraw(); });
         Dots.onChange = dotsChanged;
         IntentFilter live = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         live.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
@@ -616,6 +618,9 @@ public class LauncherActivity extends Activity {
         return t;
     }
 
+    /** Shows the apps again everywhere after a change to them. */
+    private void redraw() { filter(); buildGrid(); if (folderKey != null) fillFolder(); }
+
     private void filter() {
         String q = fold(search.getText().toString().trim());
         shown.clear();
@@ -901,7 +906,7 @@ public class LauncherActivity extends Activity {
 
     /** Switches to a loadout whose time or charger event has come, unless the user is in the middle of something; then a later call does. True if the activity is being recreated for it. */
     private boolean autoLoadout() {
-        if (dragging || menu != null || drawerOpen || folderKey != null || pending != null || dialog != null && dialog.isShowing()) return false;
+        if (dragging || menu != null || drawerOpen || folderKey != null || pending != null || imageFor != null || reading > 0 || dialog != null && dialog.isShowing()) return false;
         Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); // sticky: the state right now
         if (!Loadouts.auto(this, home.loadout, b != null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)) return false;
         showLoadout(new HomeStore(this).loadout);
@@ -1001,10 +1006,15 @@ public class LauncherActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle o) {
         super.onSaveInstanceState(o);
         if (pending != null) o.putIntArray("pending", pending);
+        o.putString("imageFor", imageFor);
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_IMAGE) {
+            if (res == RESULT_OK && data != null && data.getData() != null && imageFor != null) readImage(imageFor, data.getData());
+            imageFor = null; return;
+        }
         if (pending == null || (req != REQ_BIND && req != REQ_CONFIG)) return;
         if (res != RESULT_OK) { host.deleteAppWidgetId(pending[0]); pending = null; }
         else if (req == REQ_BIND) configure();
@@ -1082,7 +1092,7 @@ public class LauncherActivity extends Activity {
 
     // ---- app menu ----
 
-    /** Shortcuts, then add/remove, sheathe, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
+    /** Shortcuts, then add/remove, customize, sheathe, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
     private void appMenu(View v, AppRepo.App a, Runnable unpin, Runnable dragIt) {
         v.getParent().requestDisallowInterceptTouchEvent(true); // keep the finger's moves coming to the icon, not to a scrolling list
         PopupMenu m = new PopupMenu(this, v);
@@ -1092,6 +1102,7 @@ public class LauncherActivity extends Activity {
         for (int i = 0; i < sc.size(); i++) mm.add(0, i, i, sc.get(i).getShortLabel()).setIcon(repo.shortcutIcon(sc.get(i), dpi));
         if (unpin == null) mm.add(1, ADD, 100, "Add to home"); else mm.add(1, REMOVE, 100, "Remove"); // order: after the shortcuts
         if (unpin == null) mm.add(1, HIDE, 101, "Hide from app list");
+        mm.add(1, CUSTOMIZE, 101, "Customize");
         boolean sheathed = Sheath.apps(this).has(a.key);
         mm.add(1, SHEATHE, 101, sheathed ? "Unsheathe" : "Sheathe");
         if (sheathed) mm.add(1, LIMIT, 101, "Daily limit");
@@ -1104,11 +1115,12 @@ public class LauncherActivity extends Activity {
             else if (id == ADD) addToHome(a);
             else if (id == REMOVE) { unpin.run(); home.save(); buildGrid(); }
             else if (id == HIDE) { AppRepo.hide(this, a.key, true); filter(); Toast.makeText(this, "Hidden, undo in Settings > Hidden apps", Toast.LENGTH_SHORT).show(); }
-            else if (id == SHEATHE) { Sheath.set(this, a.key, sheathed ? null : 0); filter(); buildGrid(); if (folderKey != null) fillFolder(); }
+            else if (id == SHEATHE) { Sheath.set(this, a.key, sheathed ? null : 0); redraw(); }
+            else if (id == CUSTOMIZE) customize(a.key);
             else if (id == LIMIT) limitMenu(a);
             else if (id == INFO) repo.appInfo(a, v);
             else startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.info.getComponentName().getPackageName(), null)));
-            if (id != ADD && id != HIDE && id != SHEATHE && id != LIMIT) {
+            if (id != ADD && id != HIDE && id != SHEATHE && id != LIMIT && id != CUSTOMIZE) {
                 String k = folderKey;
                 showDrawer(false); closeFolder();
                 if (id == REMOVE && k != null && home.folders.containsKey(k)) openFolder(k); // show what is left
@@ -1119,6 +1131,55 @@ public class LauncherActivity extends Activity {
         menu = m; menuOwner = v; menuDrag = dragIt;
         m.show();
         slashMenu(v, false); // PopupMenu does not expose its window, so the blade crosses the pressed icon
+    }
+
+    /** Dialog with the app's own name, image, border and glow; opens again after each change. */
+    private void customize(String key) {
+        AppRepo.App a = repo.byKey.get(key);
+        if (a == null) return; // uninstalled meanwhile
+        JSONObject c = a.custom;
+        boolean image = c.has(Custom.IMAGE);
+        Integer border = c.has(Custom.BORDER) ? c.optInt(Custom.BORDER) : null, glow = c.has(Custom.GLOW) ? c.optInt(Custom.GLOW) : null;
+        String[] items = { "Name: " + a.label, "Image: " + (image ? "Custom" : "App icon"), "Border: " + (border == null ? "Same as other apps" : IconRenderer.STYLES[border]), "Glow: " + (glow == null ? "None" : Hud.colorName(glow)) };
+        AlertDialog.Builder b = Hud.dialog(this).setTitle("Customize " + a.label).setNegativeButton("Close", null).setItems(items, (d, i) -> {
+            if (i == 0) {
+                String own = a.info.getLabel().toString();
+                show(resettable(Hud.ask(this, "Name", null, a.label, "Name", s -> setCustom(key, Custom.NAME, s.isEmpty() || s.equals(own) ? null : s)), a, Custom.NAME));
+            } else if (i == 1) {
+                if (image) show(resettable(Hud.dialog(this).setMessage("Use another image for " + a.label + "?").setNegativeButton("Cancel", null).setPositiveButton("Choose image", (x, w) -> pickImage(key)), a, Custom.IMAGE));
+                else pickImage(key);
+            } else if (i == 2) show(resettable(Hud.dialog(this).setTitle("Border").setSingleChoiceItems(IconRenderer.STYLES, border == null ? -1 : border, (x, w) -> { x.dismiss(); setCustom(key, Custom.BORDER, w); }), a, Custom.BORDER));
+            else show(resettable(Hud.pickColor(this, "Glow", "Hex color, like #8F86FF.", glow, this::show, v -> setCustom(key, Custom.GLOW, v)), a, Custom.GLOW));
+        });
+        if (c.length() > 0) b.setNeutralButton("Reset all", (d, i) -> setCustom(key, null, null));
+        show(b);
+    }
+    private AlertDialog.Builder resettable(AlertDialog.Builder b, AppRepo.App a, String field) {
+        return a.custom.has(field) ? b.setNeutralButton("Reset", (d, i) -> setCustom(a.key, field, null)) : b;
+    }
+    private void setCustom(String key, String field, Object value) { Custom.set(this, key, field, value); customized(key); }
+    private void customized(String key) { repo.load(); redraw(); customize(key); }
+
+    private void pickImage(String key) {
+        imageFor = key;
+        try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_IMAGE); }
+        catch (android.content.ActivityNotFoundException e) { imageFor = null; Toast.makeText(this, "No app to pick an image with", Toast.LENGTH_SHORT).show(); }
+    }
+    private void readImage(String key, Uri u) {
+        reading++;
+        new Thread(() -> {
+            android.graphics.Bitmap b = null;
+            try { b = Custom.read(this, u); } catch (Exception | OutOfMemoryError e) {} // not an image, or the app behind it failed
+            android.graphics.Bitmap r = b;
+            runOnUiThread(() -> {
+                reading--;
+                try {
+                    if (r == null) throw new java.io.IOException();
+                    Custom.setImage(this, key, r);
+                    if (!isDestroyed()) customized(key); // shortcut: if the launcher was rebuilt during the read, the image first shows on its next rebuild
+                } catch (java.io.IOException e) { Toast.makeText(this, "Could not use that image", Toast.LENGTH_SHORT).show(); }
+            });
+        }).start();
     }
 
     /** Puts the app in the first free cell, from the page last looked at on; a full home screen gets a new page. */
