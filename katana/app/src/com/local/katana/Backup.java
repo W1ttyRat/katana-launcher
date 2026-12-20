@@ -14,7 +14,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 final class Backup {
-    private static final String[] TOGGLES = { Hud.SCANLINES, Slash.LIST, Slash.LAUNCH, Slash.HOME, Slash.MENU };
+    private static final String[] TOGGLES = { Hud.SCANLINES, Slash.LIST, Slash.LAUNCH, Slash.HOME, Slash.MENU, Reactive.LOW, Reactive.CHARGE, Reactive.WEATHER, Reactive.TIME };
 
     static final String[] LOOK = { "rim", Theme.ACCENT, Theme.GLOW, Theme.WALLPAPER }; // settings every loadout has its own of
 

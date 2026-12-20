@@ -13,6 +13,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import org.json.JSONObject;
 public class WeatherJob extends JobService {
+    static final String AT = "at"; // pref in "w": when the weather was fetched
     static void schedule(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         ComponentName cn = new ComponentName(c, WeatherJob.class);
@@ -42,7 +43,7 @@ public class WeatherJob extends JobService {
                     h.setConnectTimeout(10000); h.setReadTimeout(10000);
                     try (InputStream in = h.getInputStream()) {
                         JSONObject cur = new JSONObject(new String(in.readAllBytes())).getJSONObject("current");
-                        sp.edit().putString("t", String.valueOf(cur.getDouble("temperature_2m"))).putInt("c", cur.optInt("weather_code", -1)).apply();
+                        sp.edit().putString("t", String.valueOf(cur.getDouble("temperature_2m"))).putInt("c", cur.optInt("weather_code", -1)).putLong(AT, System.currentTimeMillis()).apply();
                     }
                     ClockWidget.update(this);
                     HudWidget.update(this, HudWidget.WEATHER);
