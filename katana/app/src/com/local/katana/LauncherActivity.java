@@ -1,4 +1,4 @@
-// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets, a diagonal cut across the home screen runs the action set for its direction. Also switches loadouts, from the menu, a cut, the clock or the charger.
+// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search with quick commands and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets, a diagonal cut across the home screen runs the action set for its direction. Also switches loadouts, from the menu, a cut, the clock or the charger.
 package com.local.katana;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -83,6 +83,7 @@ public class LauncherActivity extends Activity {
     private LinearLayout recent; // recently used apps above the list
     private EditText search;
     private TextView remove, bubble;
+    private TextView command; // quick command in the search text, above the matching apps
     private final HudLive live = new HudLive(this); // steps, memory and network speed in custom HUD widgets
     private Reactive reactive; // edge glow behind the home screen
     private View scan, footprint; // scanline overlay; drop target outline
@@ -249,6 +250,12 @@ public class LauncherActivity extends Activity {
         line.setColor(Theme.alpha(theme.accent, 0x59)); line.setSize(0, dp(1));
         LinearLayout apps = new LinearLayout(this);
         apps.setOrientation(LinearLayout.VERTICAL); apps.setDividerDrawable(line); apps.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        command = new TextView(this);
+        command.setTextSize(18); command.setTextColor(Color.WHITE); command.setGravity(Gravity.CENTER_VERTICAL);
+        command.setMinHeight(dp(52)); command.setPadding(dp(20), dp(8), dp(20), dp(8)); command.setBackground(theme.card(this, 28));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+        cl.setMargins(dp(16), dp(24), 0, dp(12));
+        apps.addView(command, cl);
         apps.addView(recent, new LinearLayout.LayoutParams(-1, -2));
         apps.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout body = new LinearLayout(this);
@@ -258,9 +265,10 @@ public class LauncherActivity extends Activity {
         body.addView(rail, rl);
 
         search = searchBox("Search", EditorInfo.IME_ACTION_GO, () -> { filter(); list.setAdapter(drawerAdapter); }); // back to the top; setSelection loses to the position GridView restores after a data change
-        search.setOnEditorActionListener((v, id, e) -> { // enter launches the first match
+        search.setOnEditorActionListener((v, id, e) -> { // enter launches the first match, or runs the command if no app matches
             if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true; // hardware enter sends down and up
             if (!shown.isEmpty()) { AppRepo.App a = shown.get(0); guard(a.key, () -> { repo.launch(a, v); showDrawer(false); }); }
+            else command.performClick();
             return true;
         });
 
@@ -631,6 +639,11 @@ public class LauncherActivity extends Activity {
         shown.sort(java.util.Comparator.comparingInt(a -> rank(fold(a.label), q))); // stable, so equal ranks stay A-Z
         drawerAdapter.notifyDataSetChanged();
 
+        Command c = Command.of(q);
+        command.setVisibility(c == null ? View.GONE : View.VISIBLE);
+        command.setText(c == null ? "" : c.label);
+        command.setOnClickListener(c == null ? null : v -> run(c));
+
         recent.removeAllViews();
         int n = Math.max(4, home.cols);
         if (q.isEmpty()) for (String k : repo.recent()) {
@@ -643,6 +656,16 @@ public class LauncherActivity extends Activity {
         }
         recent.setVisibility(recent.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         if (recent.getChildCount() > 0) recent.setWeightSum(n); // few apps keep their column instead of spreading out
+    }
+
+    private void run(Command c) {
+        if (c.copy != null) {
+            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Result", c.copy));
+            Toast.makeText(this, "Copied " + c.copy, Toast.LENGTH_SHORT).show(); // Android 13+ should confirm copies itself, but HyperOS does not
+            return;
+        }
+        try { startActivity(c.open); showDrawer(false); }
+        catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, "No app on this phone can do that", Toast.LENGTH_SHORT).show(); }
     }
 
     /** Search order for folded text: 0 the label starts with q, 1 a later word does, 2 q is anywhere else, 3 no match. */

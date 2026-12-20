@@ -32,6 +32,7 @@ The cut, loadout and sheathed clips are slowed down.
 
 - **Home screen:** up to 9 pages, 3 to 8 columns and rows, a 4-slot dock, folders, and drag and drop.
 - **App list:** recently used apps on top, search at the bottom and an A-Z rail on the side. Apps can be hidden from it.
+- **Quick commands:** type `timer 10`, `12*8` or `wifi` in the search, then tap the result. Timers also take `30s` or `2h`, a calculation is copied, and `wifi`, `internet`, `bluetooth`, `volume`, `nfc`, `airplane`, `location`, `display`, `sound` and `battery` open the system's own controls.
 - **Cut gestures:** four directions, each set to an app, app shortcut, folder or loadout.
 - **Loadouts:** switch by hand, with a cut, at a time of day or when charging starts or stops.
 - **Sheathed apps:** with an optional daily time limit.

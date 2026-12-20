@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/> <!-- asked only when a HUD widget shows steps -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/> <!-- timer command in search -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/> <!-- allowed by hand in system settings, only for daily limits -->
     <queries>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
