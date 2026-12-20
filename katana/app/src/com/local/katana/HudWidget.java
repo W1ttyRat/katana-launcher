@@ -1,4 +1,4 @@
-// Cyber HUD readout widgets for the home grid (time and date, battery, weather, next alarm or event); each keeps its own text size, alignment, fields and accent.
+// Cyber HUD readout widgets for the home grid (time and date, battery, weather, next alarm or event, or a custom list of fields); each keeps its own text size, alignment, fields and accent.
 package com.local.katana;
 import android.Manifest;
 import android.app.AlarmManager;
@@ -17,28 +17,40 @@ import android.graphics.Paint;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.StatFs;
 import android.provider.CalendarContract.Instances;
+import android.text.SpannableString;
+import android.text.format.DateFormat;
 import android.text.format.DateUtils;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.RemoteViews;
+import java.util.ArrayList;
+import java.util.List;
 public class HudWidget extends AppWidgetProvider {
     public static class Time extends HudWidget {}
     public static class Battery extends HudWidget {}
     public static class Weather extends HudWidget {}
     public static class Next extends HudWidget {}
-    static final Class<?>[] KINDS = { Time.class, Battery.class, Weather.class, Next.class };
-    static final int TIME = 0, BATTERY = 1, WEATHER = 2, NEXT = 3;
+    public static class Custom extends HudWidget {}
+    static final Class<?>[] KINDS = { Time.class, Battery.class, Weather.class, Next.class, Custom.class };
+    static final int TIME = 0, BATTERY = 1, WEATHER = 2, NEXT = 3, CUSTOM = 4;
     static final String[][] FIELDS = { { "Time", "Date" }, { "Segment bar", "Percent", "Status" }, { "Temperature", "Condition" }, { "Alarm", "Calendar event" } };
+    // fields of the custom widget; its "order" pref holds their indexes as digits, in the order shown
+    static final String[] CUSTOM_FIELDS = { "Time", "Date", "Battery", "RAM", "Storage", "Steps", "Network speed", "Weather", "Next alarm" };
+    static final int RAM = 3, STEPS = 5, NET = 6;
+    private static final int[] LETTERS = { 5, 10, 8, 8, 9, 11, 15, 0, 0 }; // room kept for the longest usual value, so the text size does not jump with it
     static final String[] SIZES = { "Small", "Medium", "Large" }, ALIGNS = { "Left", "Center", "Right" }, ACCENTS = { "Theme accent", "Theme glow", "Cyan", "Amber", "White" };
     static final int[] SP = { 22, 34, 52 }, GRAVITY = { Gravity.START, Gravity.CENTER_HORIZONTAL, Gravity.END };
     static final int[] COLORS = { 0, 0, 0xFF00E5FF, 0xFFFFC400, 0xFFFFFFFF }; // the first two come from the theme
-    private static final String[] KEYS = { "size", "align", "fields", "accent" };
+    private static final String[] KEYS = { "size", "align", "fields", "accent", "order" };
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) update(c, m, id);
-        if (this instanceof Weather) WeatherJob.schedule(c);
+        if (this instanceof Weather || this instanceof Custom) WeatherJob.schedule(c);
     }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { update(c, m, id); } // text is fitted to the width
     @Override public void onDeleted(Context c, int[] ids) {
@@ -56,8 +68,10 @@ public class HudWidget extends AppWidgetProvider {
         return -1;
     }
 
-    static void updateAll(Context c) { for (int k = 0; k < KINDS.length; k++) update(c, k); }
-    static void update(Context c, int kind) {
+    static void updateAll(Context c) { for (int k = 0; k < KINDS.length; k++) redraw(c, k); }
+    /** Redraws the widgets of this kind, and the custom ones, which may show the same value. */
+    static void update(Context c, int kind) { redraw(c, kind); redraw(c, CUSTOM); }
+    private static void redraw(Context c, int kind) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         for (int id : m.getAppWidgetIds(new ComponentName(c, KINDS[kind]))) update(c, m, id);
     }
@@ -90,6 +104,8 @@ public class HudWidget extends AppWidgetProvider {
             SharedPreferences w = c.getSharedPreferences("w", 0);
             if (f0) main = temperature(w);
             if (f1) sub = condition(w.getInt("c", -1));
+        } else if (k == CUSTOM) {
+            rows(c, v, order(c, id), size, GRAVITY[p.getInt(id + "align", 0)], accent, m.getAppWidgetOptions(id));
         } else {
             String[] n = next(c, f0, f1);
             main = n[0]; sub = n[1];
@@ -109,6 +125,86 @@ public class HudWidget extends AppWidgetProvider {
     static float fit(float sp, int letters, int widthDp, float fontScale) {
         if (widthDp <= 0 || letters == 0) return sp;
         return Math.min(sp, Math.max(6, (widthDp - 24) / (0.62f * letters * fontScale))); // 24dp side padding; Space Mono letters are 0.612 em wide
+    }
+
+    static String order(Context c, int id) { return prefs(c).getString(id + "order", "0234"); }
+
+    /** Fills the custom widget with its fields, in as many columns as give the largest text. */
+    private static void rows(Context c, RemoteViews v, String order, int size, int gravity, int accent, Bundle o) {
+        int n = order.length(), letters = 0;
+        String[] texts = new String[Math.max(1, n)];
+        if (n == 0) { texts[0] = "FIELDS --"; letters = texts[0].length(); }
+        for (int i = 0; i < n; i++) {
+            int f = order.charAt(i) - '0';
+            texts[i] = f < 2 ? null : value(c, f);
+            int len = f == 0 ? 0 : f == 1 ? DateFormat.format("EEE d MMM", System.currentTimeMillis()).length() : texts[i].length();
+            letters = Math.max(letters, Math.max(len, LETTERS[f]));
+        }
+        // before the first layout the size is not known, so the smallest one is assumed
+        int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+        float[] g = grid(size, texts.length, letters, w > 0 ? w : 110, h > 0 ? h : 50, c.getResources().getConfiguration().fontScale);
+        int cols = (int) g[0];
+        show(v, R.id.hud_rows, true);
+        v.removeAllViews(R.id.hud_rows); // a redraw reuses the views of the one before
+        for (int i = 0; i < texts.length; i += cols) {
+            RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.hud_row);
+            for (int j = i; j < i + cols; j++) { // cells past the last field stay empty and keep the columns aligned
+                RemoteViews cell = new RemoteViews(c.getPackageName(), R.layout.hud_cell);
+                cell.setInt(R.id.hud_cell, "setGravity", gravity);
+                if (j < texts.length) {
+                    boolean clock = texts[j] == null;
+                    int t = clock ? R.id.hud_cell_clock : R.id.hud_cell_text;
+                    show(cell, t, true);
+                    cell.setTextViewTextSize(t, TypedValue.COMPLEX_UNIT_SP, g[1]);
+                    if (clock) {
+                        boolean date = order.charAt(j) == '1';
+                        cell.setCharSequence(t, "setFormat24Hour", date ? "EEE d MMM" : "HH:mm");
+                        cell.setCharSequence(t, "setFormat12Hour", date ? "EEE d MMM" : "h:mm");
+                        if (date) cell.setTextColor(t, accent);
+                    } else {
+                        SpannableString s = new SpannableString(texts[j]);
+                        s.setSpan(new ForegroundColorSpan(accent), 0, texts[j].indexOf(' '), 0); // the label
+                        cell.setTextViewText(t, s);
+                    }
+                }
+                row.addView(R.id.hud_row, cell);
+            }
+            v.addView(R.id.hud_rows, row);
+        }
+    }
+
+    /** {columns, text size in sp} that shows n fields of this many letters largest, at most max, in a widget of this size. */
+    static float[] grid(float max, int n, int letters, int widthDp, int heightDp, float fontScale) {
+        float[] best = { 1, 0 };
+        for (int cols = 1; cols <= n; cols++) {
+            int rows = (n + cols - 1) / cols;
+            float wide = (widthDp - 24) / (0.62f * cols * (letters + (cols > 1 ? 1 : 0)) * fontScale); // like fit, plus a space between columns
+            float high = (heightDp - 12) / (1.5f * rows * fontScale); // 12dp padding; Space Mono lines are 1.48 em high
+            float sp = Math.min(max, Math.min(wide, high));
+            if (sp > best[1]) best = new float[] { cols, sp };
+        }
+        return best;
+    }
+
+    /** Label, a space and the value of a custom widget field other than time and date. */
+    private static String value(Context c, int field) {
+        switch (field) {
+            case 2:
+                BatteryManager bm = c.getSystemService(BatteryManager.class);
+                return (bm.isCharging() ? "CHG " : "BAT ") + bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) + "%";
+            case RAM: return "RAM " + HudLive.ramPercent(c) + "%";
+            case 4:
+                StatFs s = new StatFs(Environment.getDataDirectory().getPath());
+                return "DISK " + Math.round(100 - 100f * s.getAvailableBytes() / s.getTotalBytes()) + "%";
+            case STEPS: return "STEPS " + HudLive.stepsText(c);
+            case NET: return "NET " + HudLive.speed();
+            case 7:
+                SharedPreferences w = c.getSharedPreferences("w", 0);
+                return w.contains("t") ? temperature(w) + " " + condition(w.getInt("c", -1)) : "WEATHER --";
+            default:
+                String[] a = next(c, true, false);
+                return a[1].equals("NO ALARM") ? "ALARM --" : a[1] + " " + a[0];
+        }
     }
 
     private static void show(RemoteViews v, int id, boolean on) { v.setViewVisibility(id, on ? View.VISIBLE : View.GONE); }
@@ -183,7 +279,7 @@ public class HudWidget extends AppWidgetProvider {
         SharedPreferences p = prefs(a);
         String[] items = { "Text size: " + SIZES[p.getInt(id + "size", 1)], "Align: " + ALIGNS[p.getInt(id + "align", 0)], "Fields", "Accent: " + ACCENTS[p.getInt(id + "accent", 0)] };
         a.show(Hud.dialog(a).setTitle("Style").setItems(items, (d, i) -> {
-            if (i == 2) { fields(a, id, k); return; }
+            if (i == 2) { if (k == CUSTOM) build(a, id); else fields(a, id, k); return; }
             String key = KEYS[i];
             String[] opts = i == 0 ? SIZES : i == 1 ? ALIGNS : ACCENTS;
             a.show(Hud.dialog(a).setTitle(items[i].split(":")[0]).setSingleChoiceItems(opts, p.getInt(id + key, i == 0 ? 1 : 0), (d2, j) -> {
@@ -193,6 +289,44 @@ public class HudWidget extends AppWidgetProvider {
             }));
         }));
     }
+
+    /** Lists the custom widget's fields in order; tapping one moves or removes it. */
+    private static void build(LauncherActivity a, int id) {
+        String order = order(a, id);
+        int n = order.length();
+        List<String> names = new ArrayList<>(), rest = new ArrayList<>();
+        StringBuilder free = new StringBuilder();
+        for (int i = 0; i < n; i++) names.add((i + 1) + ". " + CUSTOM_FIELDS[order.charAt(i) - '0']);
+        for (int f = 0; f < CUSTOM_FIELDS.length; f++) if (order.indexOf('0' + f) < 0) { free.append(f); rest.add(CUSTOM_FIELDS[f]); }
+        if (free.length() > 0) names.add("Add field");
+        a.show(Hud.dialog(a).setTitle("Fields").setPositiveButton("Done", null).setItems(names.toArray(new String[0]), (d, i) -> {
+            if (i == n) {
+                a.show(Hud.dialog(a).setTitle("Add field").setItems(rest.toArray(new String[0]), (d2, j) -> {
+                    int f = free.charAt(j) - '0';
+                    reorder(a, id, order + f);
+                    // the launcher refreshes HUD widgets once the user answers
+                    if (f == STEPS && !HudLive.allowed(a)) a.requestPermissions(new String[] { Manifest.permission.ACTIVITY_RECOGNITION }, 4);
+                }));
+                return;
+            }
+            List<String> acts = new ArrayList<>();
+            if (i > 0) acts.add("Move up");
+            if (i < n - 1) acts.add("Move down");
+            acts.add("Remove");
+            a.show(Hud.dialog(a).setTitle(CUSTOM_FIELDS[order.charAt(i) - '0']).setItems(acts.toArray(new String[0]), (d2, j) -> {
+                String act = acts.get(j);
+                reorder(a, id, act.equals("Remove") ? remove(order, i) : swap(order, act.equals("Move up") ? i - 1 : i));
+            }));
+        }));
+    }
+    private static void reorder(LauncherActivity a, int id, String order) {
+        prefs(a).edit().putString(id + "order", order).apply();
+        update(a, AppWidgetManager.getInstance(a), id);
+        build(a, id);
+    }
+    static String remove(String order, int i) { return order.substring(0, i) + order.substring(i + 1); }
+    /** Swaps field i with the one after it. */
+    static String swap(String order, int i) { return order.substring(0, i) + order.charAt(i + 1) + order.charAt(i) + order.substring(i + 2); }
 
     private static void fields(LauncherActivity a, int id, int k) {
         SharedPreferences p = prefs(a);

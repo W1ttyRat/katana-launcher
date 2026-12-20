@@ -24,5 +24,7 @@
         <TextView android:id="@+id/hud_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"
             android:textSize="14sp" android:textColor="#8F86FF" android:fontFamily="@font/space_mono" android:letterSpacing="0.1"
             android:maxLines="1" android:ellipsize="end"/>
+        <LinearLayout android:id="@+id/hud_rows" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone"/>
     </LinearLayout>
 </merge>
