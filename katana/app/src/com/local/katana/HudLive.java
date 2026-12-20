@@ -50,6 +50,8 @@ final class HudLive implements SensorEventListener {
             if (steps) counting = sm.registerListener(this, sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER), SensorManager.SENSOR_DELAY_NORMAL);
             else { sm.unregisterListener(this); counting = false; }
         }
+        SharedPreferences p = HudWidget.prefs(c);
+        if (!steps && p.contains(DAY)) p.edit().remove(DAY).remove(BASE).remove(LAST).apply(); // else steps walked meanwhile would count as today's once the field is back
         for (int id : ids) {
             String o = HudWidget.order(c, id);
             if (has(o, HudWidget.RAM) || has(o, HudWidget.STEPS) || has(o, HudWidget.NET)) HudWidget.update(c, m, id);
@@ -93,10 +95,11 @@ final class HudLive implements SensorEventListener {
 
     /**
      * New {day, base, last} after the sensor, which counts since boot, reports total; steps today are last - base. Old is null the first time.
+     * After a whole day without a reading today's share is unknown, so the count starts over.
      * shortcut: steps walked between the last reading of one day and the first of the next count for the next day, add a midnight alarm if that matters
      */
     static long[] count(long[] old, long day, long total) {
-        if (old == null) return new long[] { day, total, total };
+        if (old == null || day - old[0] > 1) return new long[] { day, total, total };
         long base = old[1], last = old[2];
         if (total < last) { base -= last; last = 0; } // restarted: the counter began again at 0
         return new long[] { day, day == old[0] ? base : last, total };

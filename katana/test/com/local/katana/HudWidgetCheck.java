@@ -45,6 +45,8 @@ public class HudWidgetCheck {
         assertEquals(60, s[2] - s[1]);
         s = HudLive.count(s, 12, 20); // restarted and next day
         assertEquals(20, s[2] - s[1]);
+        s = HudLive.count(s, 19, 9000); // days without a reading
+        assertEquals(0, s[2] - s[1]);
     }
     @Test public void rate() {
         assertEquals("0K", HudLive.rate(-5));
