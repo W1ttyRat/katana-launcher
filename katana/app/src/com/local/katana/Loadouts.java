@@ -99,7 +99,7 @@ final class Loadouts {
             JSONObject o = find(l, id);
             if (o == null) return false;
             o.put(key, value);
-            return save(c, l) && stamp(c, l);
+            return save(c, l) && (!key.equals(START) || stamp(c, l)); // other changes must not mark a start that is due as done
         } catch (JSONException e) { return false; }
     }
 
