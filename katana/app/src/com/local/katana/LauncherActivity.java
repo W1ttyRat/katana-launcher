@@ -1,4 +1,4 @@
-// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets, a diagonal cut across the home screen runs the action set for its direction.
+// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets, a diagonal cut across the home screen runs the action set for its direction. Also switches loadouts, from the menu, a cut, the clock or the charger.
 package com.local.katana;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -56,6 +56,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.json.JSONObject;
 public class LauncherActivity extends Activity {
     private static final int HOST_ID = 1024, REQ_BIND = 1, REQ_CONFIG = 2;
     private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003, HIDE = 1004; // app menu items; shortcuts use 0..n
@@ -96,7 +97,7 @@ public class LauncherActivity extends Activity {
     private Slash.Blade blade; // follows the cut; null in power saving
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
     private AlertDialog dialog; // last one opened, see show
-    private boolean dragging;
+    private boolean dragging, started;
     private float dragX, dragY; // where the drag started on desk
     private int dragOffset; // cell grabbed within the dragged widget, as row * cols + col
     // keeps HUD widgets live: battery broadcasts come often (voltage, temperature), so only level, plug or status changes redraw
@@ -104,9 +105,10 @@ public class LauncherActivity extends Activity {
         int last = -1;
         @Override public void onReceive(Context c, Intent i) {
             if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(i.getAction())) { HudWidget.update(c, HudWidget.NEXT); return; }
+            if (Intent.ACTION_TIME_TICK.equals(i.getAction())) { if (started) autoLoadout(); return; } // else onStart catches up
             // plugged flags fit in 4 bits (dock is 8), status values below 8
             int now = (i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 16 + i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) * 8 + i.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
-            if (now != last) { last = now; HudWidget.update(c, HudWidget.BATTERY); }
+            if (now != last) { last = now; HudWidget.update(c, HudWidget.BATTERY); if (started) autoLoadout(); }
         }
     };
 
@@ -126,8 +128,9 @@ public class LauncherActivity extends Activity {
         widgets =AppWidgetManager.getInstance(this);
         host = new AppWidgetHost(this, HOST_ID);
         if (b != null) pending = b.getIntArray("pending"); // recreated while a widget was being bound or configured
-        for (int id : host.getAppWidgetIds()) { // free ids left by an interrupted add
-            boolean used = pending != null && pending[0] == id;
+        java.util.Set<Integer> others = Loadouts.widgetIds(this, home.loadout);
+        for (int id : host.getAppWidgetIds()) { // free ids left by an interrupted add or a deleted loadout
+            boolean used = others.contains(id) || pending != null && pending[0] == id;
             for (int[] w : home.widgets) used |= w[0] == id;
             if (!used) host.deleteAppWidgetId(id);
         }
@@ -135,6 +138,7 @@ public class LauncherActivity extends Activity {
         Dots.onChange = dotsChanged;
         IntentFilter live = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         live.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
+        live.addAction(Intent.ACTION_TIME_TICK); // every minute while the screen is on
         registerReceiver(hudLive, live);
 
         FrameLayout root = new FrameLayout(this);
@@ -193,7 +197,7 @@ public class LauncherActivity extends Activity {
             if (e.getAction() == DragEvent.ACTION_DROP) {
                 if (s instanceof Integer) home.clear((Integer) s); // a folder goes with its contents; the apps stay in the list
                 else if (s instanceof String[]) home.takeOut(((String[]) s)[0], ((String[]) s)[1]);
-                else if (s instanceof int[]) { home.widgets.remove(s); host.deleteAppWidgetId(((int[]) s)[0]); }
+                else if (s instanceof int[]) { home.widgets.remove(s); release(((int[]) s)[0]); }
                 home.save();
             }
             return !(s instanceof String);
@@ -376,7 +380,8 @@ public class LauncherActivity extends Activity {
         if (a != null) repo.launch(a, desk);
         else if (home.folders.containsKey(action)) openFolder(action);
         else if (action.startsWith(Slash.SHORTCUT)) repo.startShortcut(action.substring(Slash.SHORTCUT.length()), desk);
-        else Toast.makeText(this, "No longer there, set this cut again in Settings", Toast.LENGTH_SHORT).show();
+        else if (action.startsWith(Loadouts.CUT) && Loadouts.find(Loadouts.list(this, home.loadout), action.substring(Loadouts.CUT.length())) != null) switchLoadout(action.substring(Loadouts.CUT.length()));
+        else Toast.makeText(this, "Not in this loadout, or no longer there", Toast.LENGTH_SHORT).show();
     }
     @Override public void onBackPressed() { closeFolder(); showDrawer(false); } // home screen never finishes on back
     @Override protected void onNewIntent(Intent i) {
@@ -386,8 +391,8 @@ public class LauncherActivity extends Activity {
         if (dialog != null) dialog.dismiss();
     }
     @Override protected void onStart() {
-        super.onStart(); host.startListening();
-        if (home.stale()) { recreate(); return; } // a backup was restored in SettingsActivity
+        super.onStart(); host.startListening(); started = true;
+        if (home.stale()) { recreate(); return; } // a backup was restored or the loadout switched in SettingsActivity
         SharedPreferences hp = getSharedPreferences("home", 0);
         // SettingsActivity asked for a new grid: move this copy of home (the only writer), then rebuild everything for the new grid or icon size
         int nc = hp.getInt(SettingsActivity.COLS, home.cols), nr = hp.getInt(SettingsActivity.ROWS, home.rows);
@@ -396,6 +401,7 @@ public class LauncherActivity extends Activity {
             hp.edit().remove(SettingsActivity.COLS).remove(SettingsActivity.ROWS).apply();
             recreate(); return;
         }
+        if (autoLoadout()) return;
         if (hp.getInt(SettingsActivity.ICON, 56) != iconDp || !Theme.load(this).id.equals(theme.id)) { recreate(); return; }
         scan.setVisibility(hp.getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
         int rim = hp.getInt("rim", 0); // may have changed in SettingsActivity
@@ -408,7 +414,7 @@ public class LauncherActivity extends Activity {
         super.onRestart();
         if (!drawerOpen && Slash.on(this, Slash.HOME)) Slash.play(desk, Slash.ms(this), true, null);
     }
-    @Override protected void onStop() { host.stopListening(); super.onStop(); }
+    @Override protected void onStop() { started = false; host.stopListening(); super.onStop(); }
     @Override protected void onDestroy() { if (Dots.onChange == dotsChanged) Dots.onChange = null; unregisterReceiver(hudLive); repo.close(); icons.close(); super.onDestroy(); }
 
     private void showDrawer(boolean show) {
@@ -592,7 +598,7 @@ public class LauncherActivity extends Activity {
     private void buildGrid() {
         if (dragging) return; // new cells would miss the drop; the end of the drag rebuilds
         for (int[] w : new ArrayList<>(home.widgets)) // before the cells, which stay inert under a widget
-            if (widgets.getAppWidgetInfo(w[0]) == null) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); home.save(); } // provider uninstalled
+            if (widgets.getAppWidgetInfo(w[0]) == null) { home.widgets.remove(w); release(w[0]); home.save(); } // provider uninstalled
         pager.pages.removeAllViews(); dock.removeAllViews();
         for (int p = 0; p < home.pages; p++) {
             GridLayout g = new GridLayout(this);
@@ -775,12 +781,17 @@ public class LauncherActivity extends Activity {
     }
 
     private void homeMenu(int cell) {
+        List<String> items = new ArrayList<>(Arrays.asList("Add widget", "Settings", "Add page"));
+        boolean more = home.pages > 1;
+        if (more) items.add("Remove this page");
+        if (Loadouts.list(this, home.loadout).size() > 1) items.add("Switch loadout");
         show(Hud.dialog(this)
-                .setItems(home.pages > 1 ? new String[] { "Add widget", "Settings", "Add page", "Remove this page" } : new String[] { "Add widget", "Settings", "Add page" }, (d, w) -> {
+                .setItems(items.toArray(new String[0]), (d, w) -> {
                     if (w == 0) pickWidget(cell);
                     else if (w == 1) startActivity(new Intent(this, SettingsActivity.class));
                     else if (w == 2) addPage();
-                    else removePage(cell / home.pageCells());
+                    else if (w == 3 && more) removePage(cell / home.pageCells());
+                    else pickLoadout();
                 }));
     }
 
@@ -797,7 +808,36 @@ public class LauncherActivity extends Activity {
         home.removePage(page); home.save(); buildGrid();
     }
 
+    // ---- loadouts ----
+
+    private void pickLoadout() {
+        List<JSONObject> l = Loadouts.list(this, home.loadout);
+        String[] names = new String[l.size()];
+        for (int i = 0; i < names.length; i++) names[i] = l.get(i).optString("name");
+        show(Hud.dialog(this).setTitle("Switch loadout").setSingleChoiceItems(names, l.indexOf(Loadouts.find(l, home.loadout)), (d, i) -> { d.dismiss(); switchLoadout(l.get(i).optString("id")); }));
+    }
+
+    private void switchLoadout(String id) {
+        if (!Loadouts.switchTo(this, id)) { Toast.makeText(this, "Could not switch, nothing was changed", Toast.LENGTH_SHORT).show(); return; }
+        showLoadout(id);
+        if (home.stale()) recreate();
+    }
+    private void showLoadout(String id) { Toast.makeText(this, "Loadout: " + Loadouts.find(Loadouts.list(this, id), id).optString("name"), Toast.LENGTH_SHORT).show(); }
+
+    /** Switches to a loadout whose time or charger event has come, unless the user is in the middle of something; then a later call does. True if the activity is being recreated for it. */
+    private boolean autoLoadout() {
+        if (dragging || menu != null || drawerOpen || folderKey != null || pending != null || dialog != null && dialog.isShowing()) return false;
+        Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); // sticky: the state right now
+        if (!Loadouts.auto(this, home.loadout, b != null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)) return false;
+        showLoadout(new HomeStore(this).loadout);
+        recreate();
+        return true;
+    }
+
     // ---- widgets ----
+
+    /** Frees a widget taken off this home screen, unless another loadout still shows it. */
+    private void release(int id) { if (!Loadouts.widgetIds(this, home.loadout).contains(id)) host.deleteAppWidgetId(id); }
 
     private void pickWidget(int cell) {
         List<AppWidgetProviderInfo> ps = widgets.getInstalledProviders();
@@ -958,7 +998,7 @@ public class LauncherActivity extends Activity {
         show(Hud.dialog(this)
                 .setTitle(info.loadLabel(getPackageManager()) + " (" + w[2] + "x" + w[3] + ")")
                 .setItems(items, (d, i) -> {
-                    if (i == 0) { home.widgets.remove(w); host.deleteAppWidgetId(w[0]); }
+                    if (i == 0) { home.widgets.remove(w); release(w[0]); }
                     else if (i < first) { HudWidget.style(this, w[0]); return; }
                     else { w[2] = sizes.get(i - first)[0]; w[3] = sizes.get(i - first)[1]; cover(w); }
                     home.save(); buildGrid();

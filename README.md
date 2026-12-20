@@ -19,12 +19,13 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 - **Home screen:** up to 9 pages to swipe between, adjustable grid (3 to 8 columns and rows), 4-slot dock, folders, drag and drop, and app menus with shortcuts.
 - **App list:** swipe up for all apps, with recently used apps in the top row, search and a settings button at the bottom and an A-Z rail on the side. Apps can be hidden from it.
 - **Notification dots:** a dot on apps and folders with unread notifications, off until you allow notification access. Only app names are read, and nothing leaves the phone.
-- **Backup:** export the home screen, folders and settings to a file and import it again.
+- **Loadouts:** keep named setups such as Work or Night, each with its own layout, dock, colors and icon border. Switch by hand, with a cut gesture, at a time of day or when charging starts or stops.
+- **Backup:** export the home screen, folders, settings and loadouts to a file and import it again.
 - **Widgets:** Katana's own, plus widgets from any other app, picked from a searchable list with app icons. Move and resize them on the grid.
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
 - **Themes:** change the accent and glow color, take both from the wallpaper, and set glass opacity and corner shape. One tap resets it all.
 - **Blade slash:** a fast glowing cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed is adjustable.
-- **Cut gestures:** draw a quick diagonal cut across the home screen to open an app, an app shortcut or a folder. Each of the four directions is set in Settings. A direction that is set also catches page swipes, app list swipes and scrolling in a widget that are slanted that way, so keep those straight.
+- **Cut gestures:** draw a quick diagonal cut across the home screen to open an app, an app shortcut or a folder, or to switch loadouts. Each of the four directions is set in Settings. A direction that is set also catches page swipes, app list swipes and scrolling in a widget that are slanted that way, so keep those straight.
 - **Scanlines:** optional faint lines over the home screen, off by default.
 
 ## Widgets
@@ -68,7 +69,7 @@ To hide an app, long-press it in the app list. Settings > Hidden apps brings it 
 
 Settings > Notification dots opens the notification access page. If Android calls it a restricted setting because the APK was downloaded, open App info for Katana, tap the menu and allow restricted settings first.
 
-Importing a backup replaces the current layout. Widgets come back only if they are still on the home screen, so on a new phone they have to be added again.
+Importing a backup replaces the current layout. Widgets come back only if they are still on the home screen or in a loadout, so on a new phone they have to be added again.
 
 ## Theme
 

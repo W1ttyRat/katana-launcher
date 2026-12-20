@@ -21,7 +21,7 @@ class Slash {
     static final String LIST = "slashList", LAUNCH = "slashLaunch", HOME = "slashHome", MENU = "slashMenu", SPEED = "slashMs";
     static final String[] SPEEDS = { "Fast (150 ms)", "Normal (250 ms)", "Slow (400 ms)" };
     static final int[] MS = { 150, 250, 400 };
-    static final String[] CUTS = { "cutUpLeft", "cutUpRight", "cutDownLeft", "cutDownRight" }; // prefs, by direction(): an app key, a folder key, or SHORTCUT + package/id
+    static final String[] CUTS = { "cutUpLeft", "cutUpRight", "cutDownLeft", "cutDownRight" }; // prefs, by direction(): an app key, a folder key, SHORTCUT + package/id, or Loadouts.CUT + id
     static final String[] CUT_NAMES = { "Up and left", "Up and right", "Down and left", "Down and right" };
     static final String SHORTCUT = "shortcut:";
     private static final float STRIKE = 0.35f; // share of the time the cut takes to cross; the rest opens the view
