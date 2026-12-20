@@ -1,9 +1,10 @@
-// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, blade slash toggles and speed, and what a cut across the home screen does. Opened from the home long-press menu.
+// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, loadouts, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, blade slash toggles and speed, and what a cut across the home screen does. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
+import android.app.TimePickerDialog;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
@@ -37,11 +38,14 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Consumer;
+import org.json.JSONObject;
 public class SettingsActivity extends Activity {
     private LinearLayout list;
     private AppRepo repo;
@@ -150,12 +154,18 @@ public class SettingsActivity extends Activity {
                     Hud.show(Hud.dialog(this).setTitle("Tap an app to show it again")
                             .setItems(hidden.values().toArray(new String[0]), (d, w) -> { AppRepo.hide(this, keys[w], false); render(); }));
                 }));
+        HomeStore store = new HomeStore(this);
+        List<View> loadouts = new ArrayList<>();
+        for (JSONObject l : Loadouts.list(this, store.loadout)) loadouts.add(loadoutRow(store.loadout, l));
+        loadouts.add(row(R.drawable.ic_home, "New loadout", "Copy the current home screen, colors and icon border", true, chevron(), () ->
+                askName("New loadout", "", n -> done(Loadouts.create(this, n)))));
+        section("Loadouts", loadouts.toArray(new View[0]));
         section("Backup",
-                row(R.drawable.ic_home, "Export layout", "Home screen, folders and settings to a file", true, chevron(), () ->
+                row(R.drawable.ic_home, "Export layout", "Home screen, folders, settings and loadouts to a file", true, chevron(), () ->
                         pickFile(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE, "katana-backup.json"), REQ_EXPORT)),
                 row(R.drawable.ic_home, "Import layout", "Replace them with an exported file", true, chevron(), () -> Hud.show(Hud.dialog(this)
                         .setTitle("Import layout")
-                        .setMessage("This replaces the current home screen, folders and settings. Widgets that are not on the home screen now have to be added again.")
+                        .setMessage("This replaces the current home screen, folders, settings and loadouts. Widgets that are not placed now have to be added again.")
                         .setNegativeButton("Cancel", null)
                         // any type: some file apps don't label .json files as JSON, and the content is checked anyway
                         .setPositiveButton("Choose file", (d, w) -> pickFile(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), REQ_IMPORT)))));
@@ -178,7 +188,6 @@ public class SettingsActivity extends Activity {
             list.addView(off);
         }
 
-        HomeStore store = new HomeStore(this);
         View[] cuts = new View[Slash.CUTS.length];
         for (int i = 0; i < cuts.length; i++) cuts[i] = cutRow(hp, store, i);
         section("Cut gestures", cuts);
@@ -191,13 +200,48 @@ public class SettingsActivity extends Activity {
         list.addView(note);
     }
 
-    /** What a cut in direction i does: nothing, or an app, one of its shortcuts, or a folder. */
+    /** A loadout; tapping it switches, renames, deletes, or sets when the launcher switches to it by itself. */
+    private View loadoutRow(String active, JSONObject l) {
+        String id = l.optString("id"), name = l.optString("name");
+        boolean on = id.equals(active), timed = l.has(Loadouts.START), plug = l.optBoolean(Loadouts.PLUG), unplug = l.optBoolean(Loadouts.UNPLUG);
+        String time = String.format(Locale.ROOT, "%02d:%02d", l.optInt(Loadouts.START) / 60, l.optInt(Loadouts.START) % 60);
+        List<String> info = new ArrayList<>();
+        if (on) info.add("In use");
+        if (timed) info.add("Daily at " + time);
+        if (plug) info.add("When charging starts");
+        if (unplug) info.add("When charging stops");
+        return row(R.drawable.ic_home, name, info.isEmpty() ? "Switch by hand or with a cut gesture" : String.join(", ", info), true, chevron(), () -> {
+            List<String> items = new ArrayList<>(Arrays.asList("Rename", timed ? "Stop switching at " + time : "Switch daily at a time",
+                    plug ? "Stop switching when charging starts" : "Switch when charging starts", unplug ? "Stop switching when charging stops" : "Switch when charging stops"));
+            if (!on) { items.add("Switch now"); items.add("Delete"); }
+            Hud.show(Hud.dialog(this).setTitle(name).setItems(items.toArray(new String[0]), (d, w) -> {
+                if (w == 0) askName("Rename loadout", name, n -> done(Loadouts.set(this, active, id, "name", n)));
+                else if (w == 1 && !timed) new TimePickerDialog(this, (p, h, m) -> done(Loadouts.set(this, active, id, Loadouts.START, h * 60 + m)), 8, 0, android.text.format.DateFormat.is24HourFormat(this)).show();
+                else if (w == 1) done(Loadouts.set(this, active, id, Loadouts.START, null));
+                else if (w == 2) done(Loadouts.set(this, active, id, Loadouts.PLUG, plug ? null : true));
+                else if (w == 3) done(Loadouts.set(this, active, id, Loadouts.UNPLUG, unplug ? null : true));
+                else if (w == 4) done(Loadouts.switchTo(this, id));
+                else Hud.show(Hud.dialog(this).setMessage("Delete " + name + " with its home screen and folders?")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete", (d2, w2) -> done(Loadouts.delete(this, active, id))));
+            }));
+        });
+    }
+    private void done(boolean ok) { if (!ok) toast("Could not save, nothing was changed"); render(); }
+    private void askName(String title, String old, Consumer<String> then) {
+        EditText t = ask(title, null, old, "Name", s -> { if (s.isEmpty()) toast("Enter a name"); else then.accept(s); });
+        t.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(HomeStore.MAX_NAME) });
+    }
+
+    /** What a cut in direction i does: nothing, or an app, one of its shortcuts, a folder, or a loadout. */
     private View cutRow(SharedPreferences hp, HomeStore store, int i) {
         String key = Slash.CUTS[i], now = hp.getString(key, null), label = now == null ? "Not set" : cutLabel(store, now);
         return row(R.drawable.ic_palette, Slash.CUT_NAMES[i], label == null ? "Unavailable, tap to set again" : label, label != null, chevron(), () -> {
             List<String> names = new ArrayList<>(), keys = new ArrayList<>();
             names.add("Nothing"); keys.add(null);
             for (Map.Entry<String, HomeStore.Folder> f : store.folders.entrySet()) { names.add("Folder: " + f.getValue().name); keys.add(f.getKey()); }
+            List<JSONObject> loadouts = Loadouts.list(this, store.loadout);
+            if (loadouts.size() > 1) for (JSONObject l : loadouts) { names.add("Loadout: " + l.optString("name")); keys.add(Loadouts.CUT + l.optString("id")); }
             int first = keys.size();
             for (AppRepo.App a : repo.apps) { names.add(a.label); keys.add(a.key); }
             Hud.show(Hud.dialog(this).setTitle("Cut " + Slash.CUT_NAMES[i].toLowerCase(Locale.ROOT)).setItems(names.toArray(new String[0]), (d, w) -> {
@@ -213,9 +257,13 @@ public class SettingsActivity extends Activity {
         });
     }
     private void setCut(SharedPreferences hp, String key, String action) { hp.edit().putString(key, action).apply(); render(); } // null clears it
-    /** Name of a cut's app, shortcut or folder, or null if it is gone. */
+    /** Name of a cut's app, shortcut, folder or loadout, or null if it is gone. */
     private String cutLabel(HomeStore store, String action) {
         if (action.startsWith(Slash.SHORTCUT)) return repo.shortcutLabel(action.substring(Slash.SHORTCUT.length()));
+        if (action.startsWith(Loadouts.CUT)) {
+            JSONObject l = Loadouts.find(Loadouts.list(this, store.loadout), action.substring(Loadouts.CUT.length()));
+            return l == null ? null : "Loadout: " + l.optString("name");
+        }
         HomeStore.Folder f = store.folders.get(action);
         AppRepo.App a = repo.byKey.get(action);
         return f != null ? "Folder: " + f.name : a != null ? a.label : null;
@@ -343,17 +391,22 @@ public class SettingsActivity extends Activity {
                 })));
     }
     private void customColor(SharedPreferences hp, String key, String title, String hex) {
+        ask(title, "Hex color, like #8F86FF. Dark colors are lightened to stay readable.", hex, "Hex color", v -> {
+            String s = v.replace("#", "");
+            if (s.matches("[0-9a-fA-F]{6}")) pick(hp, key, 0xFF000000 | Integer.parseInt(s, 16));
+            else toast("Not a color, use 6 hex digits");
+        });
+    }
+    /** Dialog with one text field; then gets the trimmed text on OK. */
+    private EditText ask(String title, String message, String text, String description, Consumer<String> then) {
         EditText t = new EditText(this);
-        t.setText(hex); t.setSingleLine(); t.setSelectAllOnFocus(true); t.setContentDescription("Hex color");
+        t.setText(text); t.setSingleLine(); t.setSelectAllOnFocus(true); t.setContentDescription(description);
         FrameLayout box = new FrameLayout(this);
         box.setPadding(dp(24), dp(8), dp(24), 0); box.addView(t);
-        Hud.show(Hud.dialog(this).setTitle(title).setMessage("Hex color, like #8F86FF. Dark colors are lightened to stay readable.").setView(box)
+        Hud.show(Hud.dialog(this).setTitle(title).setMessage(message).setView(box)
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("OK", (d, w) -> {
-                    String s = t.getText().toString().trim().replace("#", "");
-                    if (s.matches("[0-9a-fA-F]{6}")) pick(hp, key, 0xFF000000 | Integer.parseInt(s, 16));
-                    else toast("Not a color, use 6 hex digits");
-                }));
+                .setPositiveButton("OK", (d, w) -> then.accept(t.getText().toString().trim())));
+        return t;
     }
     private void pick(SharedPreferences hp, String key, int color) { hp.edit().putInt(key, color).remove(Theme.WALLPAPER).apply(); render(); }
 

@@ -17,11 +17,12 @@ import org.json.JSONException;
 import org.json.JSONObject;
 class HomeStore {
     static final int DOCK = 4, MAX_PAGES = 9, MAX_NAME = 50; // MAX_NAME: letters in a folder name
-    private static int latest; // goes up when a backup replaces the saved layout
+    private static int latest; // goes up when a backup or loadout replaces the saved layout
     private int version = latest;
     int cols = 5, rows = 6, pages = 1, grid = cols * rows; // rows are per page, grid counts the cells of all pages; saved in home.json; change with resize, addPage and removePage
     String[] cells; // indices grid.. are the dock
     List<int[]> widgets = new ArrayList<>(); // {appWidgetId, cell, width in cells, height in cells}
+    String loadout = "main"; // id of the loadout this layout belongs to, see Loadouts
     final Map<String, Folder> folders = new HashMap<>(); // a cell holding a key from here shows that folder
     static class Folder { String name = "Folder"; final List<String> apps = new ArrayList<>(); }
     private final AtomicFile file, widgetFile, folderFile;
@@ -34,7 +35,7 @@ class HomeStore {
         try {
             String s = read(file);
             if (s.startsWith("[")) a = new JSONArray(s); // older files: bare 5x6 cell list, widgets in widgets.json
-            else { JSONObject o = new JSONObject(s); a = o.getJSONArray("cells"); wa = o.getJSONArray("widgets"); cols = o.getInt("cols"); rows = o.getInt("rows"); pages = o.optInt("pages", 1); grid = cols * rows * pages; }
+            else { JSONObject o = new JSONObject(s); a = o.getJSONArray("cells"); wa = o.getJSONArray("widgets"); cols = o.getInt("cols"); rows = o.getInt("rows"); pages = o.optInt("pages", 1); loadout = o.optString("loadout", loadout); grid = cols * rows * pages; }
         } catch (Exception ignored) {} // first start or unreadable: empty grid
         cells = new String[grid + DOCK];
         try {
@@ -54,7 +55,7 @@ class HomeStore {
 
     int pageCells() { return cols * rows; }
 
-    /** True once a backup replaced the layout this copy was read from; save then does nothing. */
+    /** True once a backup or loadout replaced the layout this copy was read from; save then does nothing. */
     boolean stale() { return version != latest; }
 
     /** Adds an empty page after the last one. */
@@ -183,9 +184,9 @@ class HomeStore {
         return true;
     }
 
-    /** Takes over a layout from a backup, unsaved. Throws if it is malformed; this copy is then unusable. */
+    /** Takes over a layout from a backup or loadout, unsaved. Throws if it is malformed; this copy is then unusable. */
     void replace(JSONObject o, JSONArray fs) throws JSONException {
-        cols = o.getInt("cols"); rows = o.getInt("rows"); pages = o.getInt("pages");
+        cols = o.getInt("cols"); rows = o.getInt("rows"); pages = o.getInt("pages"); loadout = o.optString("loadout", loadout); // not in older backups
         JSONArray a = o.getJSONArray("cells"), ws = o.getJSONArray("widgets");
         cells = new String[a.length()]; widgets.clear(); folders.clear();
         for (int i = 0; i < cells.length; i++) cells[i] = a.isNull(i) ? null : a.getString(i);
@@ -228,7 +229,7 @@ class HomeStore {
         for (String s : cells) a.put(s == null ? JSONObject.NULL : s);
         for (int[] x : widgets) w.put(new JSONArray().put(x[0]).put(x[1]).put(x[2]).put(x[3]));
         // one object, so a grid change never leaves cells and widget positions on different grids
-        return new JSONObject().put("cols", cols).put("rows", rows).put("pages", pages).put("cells", a).put("widgets", w);
+        return new JSONObject().put("cols", cols).put("rows", rows).put("pages", pages).put("loadout", loadout).put("cells", a).put("widgets", w);
     }
 
     boolean save() {
