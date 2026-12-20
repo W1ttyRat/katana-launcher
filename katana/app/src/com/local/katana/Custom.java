@@ -1,4 +1,4 @@
-// Per-app looks: a custom name, image, border style and glow color for single apps, saved in the "home" prefs with the images as files, and their checked backup form.
+// Per-app looks: a custom name, image, border style, glow color and slash style for single apps, saved in the "home" prefs with the images as files, and their checked backup form.
 package com.local.katana;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -20,7 +20,7 @@ import java.util.UUID;
 import org.json.JSONException;
 import org.json.JSONObject;
 final class Custom {
-    static final String APPS = "custom"; // pref in "home": JSON of app key to an object with any of the fields below
+    static final String APPS = "custom"; // pref in "home": JSON of app key to an object with any of the fields below and the style fields in Slash
     static final String NAME = "name", IMAGE = "image", BORDER = "border", GLOW = "glow"; // text, file name, index in IconRenderer.STYLES, color
     static final int SIZE = 128; // side of a saved image; icons are drawn at 119 px
 
@@ -103,9 +103,9 @@ final class Custom {
                 if (n.isEmpty()) throw new JSONException("bad name");
                 a.put(NAME, n.substring(0, Math.min(HomeStore.MAX_NAME, n.length())));
             }
-            if (a.has(BORDER) && (a.getInt(BORDER) < 0 || a.getInt(BORDER) >= IconRenderer.STYLES.length)) throw new JSONException("bad border");
-            if (a.has(BORDER)) a.put(BORDER, a.getInt(BORDER));
-            if (a.has(GLOW)) a.put(GLOW, a.getInt(GLOW) | 0xFF000000);
+            index(a, BORDER, IconRenderer.STYLES.length); index(a, Slash.ANGLE, Slash.ANGLES.length); index(a, Slash.SPARKS, Slash.AMOUNTS.length);
+            for (String k : new String[] { GLOW, Slash.COLOR }) if (a.has(k)) a.put(k, a.getInt(k) | 0xFF000000);
+            for (String k : new String[] { Slash.HAPTICS, Slash.SOUND }) if (a.has(k)) a.put(k, a.getBoolean(k));
             if (a.has(IMAGE)) {
                 byte[] b = Base64.decode(a.getString(IMAGE), Base64.DEFAULT);
                 BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
@@ -116,5 +116,11 @@ final class Custom {
         }
         for (Map.Entry<JSONObject, byte[]> e : images.entrySet()) e.getKey().put(IMAGE, save(c, e.getValue()));
         return all.toString();
+    }
+    private static void index(JSONObject a, String k, int n) throws JSONException {
+        if (!a.has(k)) return;
+        int v = a.getInt(k);
+        if (v < 0 || v >= n) throw new JSONException("bad " + k);
+        a.put(k, v);
     }
 }

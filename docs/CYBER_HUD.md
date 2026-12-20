@@ -21,7 +21,7 @@ Target look for the launcher: a game-like heads-up display over the katana wallp
 ## Motion: blade slash
 - A fast diagonal violet-pink cut; content wipes in along the cut line.
 - Plays on: opening the app list, launching an app, unlock / return home, dialogs and menus. (#11)
-- Each place can be turned on or off, speed is adjustable (default ~250 ms). Launch slash is off by default because it delays the app by ~150 ms.
+- Each place can be turned on or off, speed is adjustable (default ~250 ms), and so are color, angle and sparks. Haptics and sound are off by default. Launch slash is off by default because it delays the app by ~150 ms.
 - Off when system animations are off or in power saving.
 
 ## Settings

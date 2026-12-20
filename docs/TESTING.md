@@ -175,6 +175,14 @@ adb shell settings put system accelerometer_rotation 1
 - Force-stop and reopen, reboot, and install an update of the app. Expect the custom look kept.
 - Export, "Reset all", import. Expect everything back, the image included. Import a backup from before custom apps: expect the custom looks left alone.
 
+## 20. Slash styles
+
+- Settings > Blade slash: change the color, angle and sparks, and tap Preview after each. Expect the change there, in the app list, on menus and when returning home. Expect a cut drawn by hand to keep the finger's angle.
+- Expect haptics and sound off at first. Turn both on: expect them with every slash, the sound not in silent or vibrate mode, and neither in power saving outside the preview.
+- Long-press an app, tap "Customize", then "Slash". Change each option. Expect the dialog to open with that slash, and the app's long-press menu, launch and sheathed slash to use it while other apps don't. Set an option back to "Same as other apps".
+- With many sparks and the slow speed, play a few slashes. Expect no added janky frames (`adb shell dumpsys gfxinfo com.local.katana`).
+- Export, change the styles, import. Expect them back, also the ones of single apps.
+
 ## Results
 
 One row per run. List only steps that failed or need a note.

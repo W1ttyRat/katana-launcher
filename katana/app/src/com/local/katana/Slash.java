@@ -1,4 +1,4 @@
-// Blade slash, game style: a glowing cut strikes through the middle of a view at a slight angle, sparks burst off it, and the view splits open from the cut. Settings per place and speed live in the "home" prefs. Also the blade that follows a finger cutting across the home screen, and the directions such a cut can have.
+// Blade slash, game style: a glowing cut strikes through the middle of a view at a slight angle, sparks burst off it, and the view splits open from the cut. Settings per place, speed and style (color, angle, sparks, haptics, sound) live in the "home" prefs, and an app can have its own style in Custom. Also the blade that follows a finger cutting across the home screen, and the directions such a cut can have.
 package com.local.katana;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -11,12 +11,20 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.os.PowerManager;
 import android.view.Choreographer;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import java.util.Arrays;
 import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
 class Slash {
     static final String LIST = "slashList", LAUNCH = "slashLaunch", HOME = "slashHome", MENU = "slashMenu", SPEED = "slashMs";
     static final String[] SPEEDS = { "Fast (150 ms)", "Normal (250 ms)", "Slow (400 ms)" };
@@ -24,8 +32,10 @@ class Slash {
     static final String[] CUTS = { "cutUpLeft", "cutUpRight", "cutDownLeft", "cutDownRight" }; // prefs, by direction(): an app key, a folder key, SHORTCUT + package/id, or Loadouts.CUT + id
     static final String[] CUT_NAMES = { "Up and left", "Up and right", "Down and left", "Down and right" };
     static final String SHORTCUT = "shortcut:";
+    static final String COLOR = "slashColor", ANGLE = "slashAngle", SPARKS = "slashSparks", HAPTICS = "slashHaptics", SOUND = "slashSound"; // style: prefs, and fields of an app in Custom
+    static final String[] ANGLES = { "Slight", "Flat", "Steep" }, AMOUNTS = { "Normal", "None", "Few", "Many" };
+    private static final int[] DEGREES = { 20, 0, 45 }, COUNTS = { 14, 0, 6, 40 }; // by the index in ANGLES (flattest, up to 15 more) and AMOUNTS
     private static final float STRIKE = 0.35f; // share of the time the cut takes to cross; the rest opens the view
-    private static final int SPARKS = 14;
     private static final Random RNG = new Random();
 
     /** Whether a place plays: its toggle (launch is off by default), and never in power saving. Plays even with system animations off, by choice. */
@@ -36,6 +46,53 @@ class Slash {
     /** The place's toggle alone: launch is off by default, the rest on. */
     static boolean enabled(SharedPreferences p, String place) { return p.getBoolean(place, !LAUNCH.equals(place)); }
     static int ms(Context c) { return c.getSharedPreferences("home", 0).getInt(SPEED, 250); }
+
+    /** How a slash looks and feels: the app's own choices, then the ones in Settings. app may be null or no app at all. */
+    private static class Style {
+        final int color, angle, sparks; // color 0: the theme's
+        final boolean haptics, sound;
+        Style(Context c, String app) {
+            SharedPreferences p = c.getSharedPreferences("home", 0);
+            JSONObject own = app == null ? null : Custom.apps(c).optJSONObject(app), a = own == null ? new JSONObject() : own;
+            color = a.optInt(COLOR, p.getInt(COLOR, 0));
+            angle = DEGREES[a.optInt(ANGLE, p.getInt(ANGLE, 0))];
+            sparks = COUNTS[a.optInt(SPARKS, p.getInt(SPARKS, 0))];
+            haptics = a.optBoolean(HAPTICS, p.getBoolean(HAPTICS, false));
+            sound = a.optBoolean(SOUND, p.getBoolean(SOUND, false));
+        }
+    }
+
+    private static final int RATE = 44100;
+    private static final ExecutorService AUDIO = Executors.newSingleThreadExecutor(); // setting up a track can take longer than a frame
+    private static AudioTrack track; // the last sound; only AUDIO touches it
+    private static void sound(Context c) {
+        if (c.getSystemService(AudioManager.class).getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return; // silent or vibrate
+        AUDIO.execute(() -> {
+            try {
+                if (track != null) track.release();
+                track = null;
+                short[] s = swish();
+                track = new AudioTrack.Builder().setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(s.length * 2)
+                        .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).build();
+                track.write(s, 0, s.length);
+                track.play();
+            } catch (RuntimeException e) {} // no audio right now: the slash goes on without it
+        });
+    }
+    /** A blade through the air, 220 ms: noise through a narrow filter that sweeps up, swelling fast and fading out. */
+    static short[] swish() {
+        short[] s = new short[RATE * 220 / 1000];
+        double low = 0, band = 0;
+        for (int i = 0; i < s.length; i++) {
+            double t = i / (double) s.length, f = 2 * Math.sin(Math.PI * (1500 + 4500 * t) / RATE);
+            low += f * band;
+            band += f * (RNG.nextDouble() * 2 - 1 - low - 0.4 * band);
+            double loud = t < 0.25 ? t / 0.25 : Math.pow((1 - t) / 0.75, 2);
+            s[i] = (short) (Math.max(-1, Math.min(1, band * loud * 0.5)) * Short.MAX_VALUE);
+        }
+        return s;
+    }
 
     static final int SHORT = -2; // direction() of a stroke that can still become anything
     /** Index in CUTS for a finger that moved by dx, dy, SHORT if that is less than min, or -1 if it is not diagonal: page swipes are flatter, the app list swipe is steeper. */
@@ -50,18 +107,23 @@ class Slash {
     static class Blade extends Drawable {
         private final View v;
         private final float d;
-        private final Theme th;
+        private final Style style;
+        private final int tail, color;
         private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG), core = new Paint(Paint.ANTI_ALIAS_FLAG), sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final float[] spark = new float[SPARKS * 4]; // per spark: place along the cut (-1..1), side (+-1), reach (0..1), length (0..1)
+        private final float[] spark; // per spark: place along the cut (-1..1), side (+-1), reach (0..1), length (0..1)
         private float sx, sy, hx, hy, r, open; // r: half the length of the whole cut
-        Blade(View v) {
-            this.v = v; d = v.getResources().getDisplayMetrics().density; th = Theme.now(v.getContext());
-            for (int i = 0; i < SPARKS; i++) {
+        /** app: key of the app it is for, which may have its own style; else anything or null. */
+        Blade(View v, String app) {
+            this.v = v; d = v.getResources().getDisplayMetrics().density; style = new Style(v.getContext(), app);
+            Theme th = Theme.now(v.getContext());
+            color = style.color == 0 ? th.glow : Theme.readable(style.color); tail = style.color == 0 ? th.accent : color;
+            spark = new float[style.sparks * 4];
+            for (int i = 0; i < style.sparks; i++) {
                 spark[i * 4] = RNG.nextFloat() * 1.6f - 0.8f; spark[i * 4 + 1] = RNG.nextBoolean() ? 1 : -1;
                 spark[i * 4 + 2] = 0.15f + RNG.nextFloat() * 0.35f; spark[i * 4 + 3] = 0.3f + RNG.nextFloat() * 0.7f;
             }
-            core.setColor(0xFFFFFFFF); core.setShadowLayer(10 * d, 0, 0, th.glow); // white-hot edge with a glow
-            sp.setStrokeCap(Paint.Cap.ROUND); sp.setStrokeWidth(2 * d); sp.setShadowLayer(4 * d, 0, 0, th.glow);
+            core.setColor(0xFFFFFFFF); core.setShadowLayer(10 * d, 0, 0, color); // white-hot edge with a glow
+            sp.setStrokeCap(Paint.Cap.ROUND); sp.setStrokeWidth(2 * d); sp.setShadowLayer(4 * d, 0, 0, color);
             v.getOverlay().add(this);
         }
         void set(float sx, float sy, float hx, float hy, float r, float open) {
@@ -72,8 +134,11 @@ class Slash {
         /** Follows the finger. */
         void follow(float sx, float sy, float hx, float hy) { set(sx, sy, hx, hy, (float) Math.hypot(hx - sx, hy - sy) / 2, 0); }
         void remove() { v.getOverlay().remove(this); }
+        private void swing() { if (style.sound) sound(v.getContext()); }
+        private void hit() { if (style.haptics) v.performHapticFeedback(HapticFeedbackConstants.CONFIRM); } // none if touch feedback is off in the system
         /** The finger is up: sparks fly and the cut fades within ms, then it is gone. */
         void burst(long ms) {
+            swing(); hit();
             long[] start = { 0 };
             Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
                 @Override public void doFrame(long now) {
@@ -92,16 +157,16 @@ class Slash {
             float thick = Math.min(9 * d, r / 5) * (0.3f + 0.7f * fade);
             if (open > 0 && open < 0.25f) c.drawColor(((int) (70 * (1 - open / 0.25f)) << 24) | 0xFFFFFF); // impact flash
             if (fade > 0.02f) {
-                glow.setShader(new LinearGradient(sx, sy, hx, hy, Theme.alpha(th.accent, 0), th.glow, Shader.TileMode.CLAMP));
+                glow.setShader(new LinearGradient(sx, sy, hx, hy, Theme.alpha(tail, 0), color, Shader.TileMode.CLAMP));
                 glow.setAlpha((int) (200 * fade)); core.setAlpha((int) (255 * fade));
                 c.drawPath(crescent(sx, sy, hx, hy, nx, ny, thick * 2.5f), glow);
                 c.drawPath(crescent(sx, sy, hx, hy, nx, ny, thick), core);
             }
-            if (open > 0) for (int i = 0; i < SPARKS; i++) { // sparks fly off both sides of the cut and fade
+            if (open > 0) for (int i = 0; i < style.sparks; i++) { // sparks fly off both sides of the cut and fade
                 float q = out(open), side = spark[i * 4 + 1], reach = spark[i * 4 + 2] * r * q, l = spark[i * 4 + 3] * r * 0.15f * (1 - q);
                 float bx = cx + ux * spark[i * 4] * r, by = cy + uy * spark[i * 4] * r;
                 float px = bx + nx * side * reach, py = by + ny * side * reach;
-                sp.setColor(i % 3 == 0 ? 0xFFFFFFFF : th.glow); sp.setAlpha((int) (255 * (1 - open)));
+                sp.setColor(i % 3 == 0 ? 0xFFFFFFFF : color); sp.setAlpha((int) (255 * (1 - open)));
                 c.drawLine(px, py, px - nx * side * l, py - ny * side * l, sp);
             }
         }
@@ -110,17 +175,17 @@ class Slash {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /** Plays the slash over v. With clip, v stays hidden but for the glowing cut, then opens outward from it. end may be null. */
-    static void play(View v, long ms, boolean clip, Runnable end) {
+    /** Plays the slash over v, in the style of app if that key has its own. With clip, v stays hidden but for the glowing cut, then opens outward from it. end may be null. */
+    static void play(View v, String app, long ms, boolean clip, Runnable end) {
         Runnable old = running.get(v);
         if (old != null) old.run(); // finish the last slash first, so its outline is restored before this one saves it
         float d = v.getResources().getDisplayMetrics().density;
-        // the cut: 20 to 35 degrees off horizontal, rising or falling, struck from either side
-        double a = Math.toRadians(20 + RNG.nextInt(16)) * (RNG.nextBoolean() ? 1 : -1);
+        Blade blade = new Blade(v, app);
+        // the cut: 20 to 35 degrees off horizontal unless the style says otherwise, rising or falling, struck from either side
+        double a = Math.toRadians(blade.style.angle + RNG.nextInt(16)) * (RNG.nextBoolean() ? 1 : -1);
         float sign = RNG.nextBoolean() ? 1 : -1;
         float ux = (float) Math.cos(a) * sign, uy = (float) Math.sin(a) * sign, nx = -uy, ny = ux; // u along the cut, n across it
         float[] t = { 0 };
-        Blade blade = new Blade(v);
         ViewOutlineProvider oldOutline = v.getOutlineProvider();
         boolean oldClip = v.getClipToOutline();
         if (clip) {
@@ -147,8 +212,10 @@ class Slash {
             if (end != null) end.run();
         };
         tick[0] = now -> {
-            if (start[0] == 0) start[0] = now;
+            if (start[0] == 0) { start[0] = now; blade.swing(); } // not before the first frame, so a slash replaced right away makes no sound
+            boolean before = t[0] < STRIKE;
             t[0] = Math.min(1, (now - start[0]) / 1e6f / ms);
+            if (before && t[0] >= STRIKE) blade.hit();
             float w = v.getWidth(), h = v.getHeight(), r = (float) Math.hypot(w, h) / 2, sx = w / 2 - ux * r, sy = h / 2 - uy * r, head = 2 * r * strike(t[0]);
             if (clip) v.invalidateOutline();
             blade.set(sx, sy, sx + ux * head, sy + uy * head, r, t[0] <= STRIKE ? 0 : (t[0] - STRIKE) / (1 - STRIKE));

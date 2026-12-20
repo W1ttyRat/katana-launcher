@@ -371,7 +371,7 @@ public class LauncherActivity extends Activity {
             cutting = true;
             MotionEvent c = MotionEvent.obtain(e); c.setAction(MotionEvent.ACTION_CANCEL); // the page settles back and the icon under the finger is not tapped
             gestures.onTouchEvent(c); super.dispatchTouchEvent(c); c.recycle();
-            blade = getSystemService(android.os.PowerManager.class).isPowerSaveMode() ? null : new Slash.Blade(getWindow().getDecorView());
+            blade = getSystemService(android.os.PowerManager.class).isPowerSaveMode() ? null : new Slash.Blade(getWindow().getDecorView(), action);
         }
         if (blade != null && mayCut) blade.follow(cutX, cutY, e.getX(), e.getY());
         if (a == MotionEvent.ACTION_UP || !mayCut) {
@@ -423,7 +423,7 @@ public class LauncherActivity extends Activity {
     @Override public void onRequestPermissionsResult(int req, String[] p, int[] g) { HudWidget.update(this, HudWidget.NEXT); } // calendar access from the HUD style menu
     @Override protected void onRestart() { // back from an app or the lock screen: home wipes in along the slash
         super.onRestart();
-        if (!drawerOpen && Slash.on(this, Slash.HOME)) Slash.play(desk, Slash.ms(this), true, null);
+        if (!drawerOpen && Slash.on(this, Slash.HOME)) Slash.play(desk, null, Slash.ms(this), true, null);
     }
     @Override protected void onStop() { started = false; reactive.still(); host.stopListening(); super.onStop(); }
     @Override protected void onDestroy() { if (Dots.onChange == dotsChanged) Dots.onChange = null; unregisterReceiver(hudLive); repo.close(); icons.close(); super.onDestroy(); }
@@ -448,7 +448,7 @@ public class LauncherActivity extends Activity {
             drawer.setVisibility(View.VISIBLE);
             if (Slash.on(this, Slash.LIST)) {
                 drawer.animate().cancel(); drawer.setAlpha(1); drawer.setTranslationY(0); // a cancelled close leaves the list faded and low
-                Slash.play(drawer, Slash.ms(this), true, null);
+                Slash.play(drawer, null, Slash.ms(this), true, null);
             } else {
                 drawer.setAlpha(0); drawer.setTranslationY(dp(48));
                 drawer.animate().alpha(1).translationY(0).setDuration(200);
@@ -465,7 +465,7 @@ public class LauncherActivity extends Activity {
         if (Slash.running.containsKey(v)) return; // a second tap mid-slash would launch twice
         Runnable go = () -> { repo.launch(a, v); if (after != null) after.run(); };
         if (Sheath.apps(this).has(a.key)) guard(a.key, go); // has a slash of its own
-        else if (Slash.on(this, Slash.LAUNCH)) Slash.play(v, Slash.ms(this) * 3 / 5, false, go); // ~150 ms at the default speed
+        else if (Slash.on(this, Slash.LAUNCH)) Slash.play(v, a.key, Slash.ms(this) * 3 / 5, false, go); // ~150 ms at the default speed
         else go.run();
     }
 
@@ -498,7 +498,7 @@ public class LauncherActivity extends Activity {
                 int act = e.getActionMasked();
                 if (act == MotionEvent.ACTION_DOWN) {
                     x = e.getX(); y = e.getY();
-                    blade = getSystemService(android.os.PowerManager.class).isPowerSaveMode() ? null : new Slash.Blade(v);
+                    blade = getSystemService(android.os.PowerManager.class).isPowerSaveMode() ? null : new Slash.Blade(v, key);
                 } else if (act == MotionEvent.ACTION_MOVE) { if (blade != null) blade.follow(x, y, e.getX(), e.getY()); }
                 else if (act == MotionEvent.ACTION_UP && Sheath.across(x, y, e.getX(), e.getY(), v.getWidth() / 2f, v.getHeight() / 2f, dp(48))) {
                     done = true;
@@ -523,14 +523,14 @@ public class LauncherActivity extends Activity {
     }
     private void dim(ImageView icon, String key) { icon.setImageAlpha(Sheath.apps(this).has(key) ? 89 : 255); } // the picture only, so the notification dot stays bright
 
-    /** Slash for a menu or dialog: clip wipes in a dialog window; a popup menu only gets the blade over its icon. */
-    private void slashMenu(View v, boolean clip) { if (Slash.on(this, Slash.MENU)) Slash.play(v, Slash.ms(this), clip, null); }
+    /** Slash for a menu or dialog: clip wipes in a dialog window; a popup menu only gets the blade over its icon. app: see Slash.play. */
+    private void slashMenu(View v, String app, boolean clip) { if (Slash.on(this, Slash.MENU)) Slash.play(v, app, Slash.ms(this), clip, null); }
 
     /** Shows a home screen dialog in place of the one before: two fingers can long-press two spots at once. */
     AlertDialog show(AlertDialog.Builder b) {
         if (dialog != null) dialog.dismiss();
         dialog = Hud.show(b);
-        slashMenu(dialog.getWindow().getDecorView(), true);
+        slashMenu(dialog.getWindow().getDecorView(), null, true);
         return dialog;
     }
 
@@ -1130,17 +1130,17 @@ public class LauncherActivity extends Activity {
         m.setOnDismissListener(x -> menu = null);
         menu = m; menuOwner = v; menuDrag = dragIt;
         m.show();
-        slashMenu(v, false); // PopupMenu does not expose its window, so the blade crosses the pressed icon
+        slashMenu(v, a.key, false); // PopupMenu does not expose its window, so the blade crosses the pressed icon
     }
 
-    /** Dialog with the app's own name, image, border and glow; opens again after each change. */
+    /** Dialog with the app's own name, image, border, glow and slash style; opens again after each change. */
     private void customize(String key) {
         AppRepo.App a = repo.byKey.get(key);
         if (a == null) return; // uninstalled meanwhile
         JSONObject c = a.custom;
         boolean image = c.has(Custom.IMAGE);
         Integer border = c.has(Custom.BORDER) ? c.optInt(Custom.BORDER) : null, glow = c.has(Custom.GLOW) ? c.optInt(Custom.GLOW) : null;
-        String[] items = { "Name: " + a.label, "Image: " + (image ? "Custom" : "App icon"), "Border: " + (border == null ? "Same as other apps" : IconRenderer.STYLES[border]), "Glow: " + (glow == null ? "None" : Hud.colorName(glow)) };
+        String[] items = { "Name: " + a.label, "Image: " + (image ? "Custom" : "App icon"), "Border: " + (border == null ? "Same as other apps" : IconRenderer.STYLES[border]), "Glow: " + (glow == null ? "None" : Hud.colorName(glow)), "Slash" };
         AlertDialog.Builder b = Hud.dialog(this).setTitle("Customize " + a.label).setNegativeButton("Close", null).setItems(items, (d, i) -> {
             if (i == 0) {
                 String own = a.info.getLabel().toString();
@@ -1149,11 +1149,46 @@ public class LauncherActivity extends Activity {
                 if (image) show(resettable(Hud.dialog(this).setMessage("Use another image for " + a.label + "?").setNegativeButton("Cancel", null).setPositiveButton("Choose image", (x, w) -> pickImage(key)), a, Custom.IMAGE));
                 else pickImage(key);
             } else if (i == 2) show(resettable(Hud.dialog(this).setTitle("Border").setSingleChoiceItems(IconRenderer.STYLES, border == null ? -1 : border, (x, w) -> { x.dismiss(); setCustom(key, Custom.BORDER, w); }), a, Custom.BORDER));
+            else if (i == 4) slashStyle(key);
             else show(resettable(Hud.pickColor(this, "Glow", "Hex color, like #8F86FF.", glow, this::show, v -> setCustom(key, Custom.GLOW, v)), a, Custom.GLOW));
         });
         if (c.length() > 0) b.setNeutralButton("Reset all", (d, i) -> setCustom(key, null, null));
         show(b);
     }
+    /** Dialog with the app's own slash style. It opens with that slash, also after each change, as the preview. */
+    private void slashStyle(String key) {
+        AppRepo.App a = repo.byKey.get(key);
+        if (a == null) return; // uninstalled meanwhile
+        JSONObject c = a.custom;
+        String same = "Same as other apps";
+        Integer color = c.has(Slash.COLOR) ? c.optInt(Slash.COLOR) : null;
+        String[] fields = { Slash.ANGLE, Slash.SPARKS, Slash.HAPTICS, Slash.SOUND }, titles = { "Angle", "Sparks", "Haptics", "Sound" }, offOn = { "Off", "On" };
+        String[][] names = { Slash.ANGLES, Slash.AMOUNTS, offOn, offOn };
+        int[] at = new int[fields.length]; // -1: same as other apps
+        String[] items = new String[fields.length + 2];
+        items[0] = "Color: " + (color == null ? same : Hud.colorName(color));
+        for (int i = 0; i < fields.length; i++) {
+            at[i] = !c.has(fields[i]) ? -1 : names[i] == offOn ? (c.optBoolean(fields[i]) ? 1 : 0) : c.optInt(fields[i]);
+            items[i + 1] = titles[i] + ": " + (at[i] < 0 ? same : names[i][at[i]]);
+        }
+        items[fields.length + 1] = "Preview";
+        AlertDialog d = show(Hud.dialog(this).setTitle("Slash for " + a.label).setNegativeButton("Back", (x, w) -> customize(key)).setItems(items, (x, i) -> {
+            if (i > fields.length) { slashStyle(key); return; }
+            if (i == 0) {
+                show(Hud.pickColor(this, "Slash color", "Hex color, like #8F86FF.", color, this::show, v -> setSlash(key, Slash.COLOR, v))
+                        .setNeutralButton(same, (y, w) -> setSlash(key, Slash.COLOR, null)));
+                return;
+            }
+            int f = i - 1;
+            List<String> choices = new ArrayList<>(Arrays.asList(names[f])); choices.add(0, same);
+            show(Hud.dialog(this).setTitle(titles[f]).setSingleChoiceItems(choices.toArray(new String[0]), at[f] + 1, (y, w) -> {
+                y.dismiss();
+                setSlash(key, fields[f], w == 0 ? null : names[f] == offOn ? (Object) (w == 2) : (Object) (w - 1));
+            }));
+        }));
+        Slash.play(d.getWindow().getDecorView(), key, Slash.ms(this), true, null); // in place of the dialog's usual slash
+    }
+    private void setSlash(String key, String field, Object value) { Custom.set(this, key, field, value); repo.load(); redraw(); slashStyle(key); }
     private AlertDialog.Builder resettable(AlertDialog.Builder b, AppRepo.App a, String field) {
         return a.custom.has(field) ? b.setNeutralButton("Reset", (d, i) -> setCustom(a.key, field, null)) : b;
     }

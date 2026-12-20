@@ -14,7 +14,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 final class Backup {
-    private static final String[] TOGGLES = { Hud.SCANLINES, Slash.LIST, Slash.LAUNCH, Slash.HOME, Slash.MENU, Reactive.LOW, Reactive.CHARGE, Reactive.WEATHER, Reactive.TIME };
+    private static final String[] TOGGLES = { Hud.SCANLINES, Slash.LIST, Slash.LAUNCH, Slash.HOME, Slash.MENU, Slash.HAPTICS, Slash.SOUND, Reactive.LOW, Reactive.CHARGE, Reactive.WEATHER, Reactive.TIME };
 
     static final String[] LOOK = { "rim", Theme.ACCENT, Theme.GLOW, Theme.WALLPAPER }; // settings every loadout has its own of
 
@@ -38,7 +38,7 @@ final class Backup {
         // location and recent apps are left out on purpose: they are private and not part of the layout
         JSONObject s = new JSONObject();
         for (String k : LOOK) s.putOpt(k, hp.get(k));
-        for (String k : new String[] { SettingsActivity.ICON, Slash.SPEED, Theme.GLASS, Theme.CORNERS }) s.putOpt(k, hp.get(k));
+        for (String k : new String[] { SettingsActivity.ICON, Slash.SPEED, Slash.COLOR, Slash.ANGLE, Slash.SPARKS, Theme.GLASS, Theme.CORNERS }) s.putOpt(k, hp.get(k));
         for (String k : TOGGLES) s.putOpt(k, hp.get(k));
         for (String k : Slash.CUTS) s.putOpt(k, hp.get(k));
         s.put(AppRepo.HIDDEN, new JSONArray(AppRepo.hidden(c)));
@@ -109,6 +109,8 @@ final class Backup {
         look(e, s);
         choice(e, s, Theme.GLASS, indexes(Theme.GLASSES)); choice(e, s, Theme.CORNERS, indexes(Theme.SHAPES));
         choice(e, s, SettingsActivity.ICON, SettingsActivity.SIZES); choice(e, s, Slash.SPEED, Slash.MS);
+        choice(e, s, Slash.ANGLE, indexes(Slash.ANGLES)); choice(e, s, Slash.SPARKS, indexes(Slash.AMOUNTS));
+        if (s.has(Slash.COLOR)) e.putInt(Slash.COLOR, s.getInt(Slash.COLOR) | 0xFF000000); else e.remove(Slash.COLOR);
         for (String k : TOGGLES) if (s.has(k)) e.putBoolean(k, s.getBoolean(k)); else e.remove(k);
         for (String k : Slash.CUTS) if (s.has(k)) e.putString(k, s.getString(k)); else e.remove(k); // one that leads nowhere only shows a message
         Set<String> hidden = new HashSet<>();
