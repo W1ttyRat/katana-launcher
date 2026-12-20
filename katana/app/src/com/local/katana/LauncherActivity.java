@@ -98,6 +98,7 @@ public class LauncherActivity extends Activity {
     private Slash.Blade blade; // follows the cut; null in power saving
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
     private String imageFor; // key of the app an image is being picked for
+    private int reading; // picked images still being read
     private AlertDialog dialog; // last one opened, see show
     private boolean dragging, started;
     private float dragX, dragY; // where the drag started on desk
@@ -905,7 +906,7 @@ public class LauncherActivity extends Activity {
 
     /** Switches to a loadout whose time or charger event has come, unless the user is in the middle of something; then a later call does. True if the activity is being recreated for it. */
     private boolean autoLoadout() {
-        if (dragging || menu != null || drawerOpen || folderKey != null || pending != null || dialog != null && dialog.isShowing()) return false;
+        if (dragging || menu != null || drawerOpen || folderKey != null || pending != null || imageFor != null || reading > 0 || dialog != null && dialog.isShowing()) return false;
         Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); // sticky: the state right now
         if (!Loadouts.auto(this, home.loadout, b != null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)) return false;
         showLoadout(new HomeStore(this).loadout);
@@ -1162,14 +1163,16 @@ public class LauncherActivity extends Activity {
     private void pickImage(String key) {
         imageFor = key;
         try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_IMAGE); }
-        catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, "No app to pick an image with", Toast.LENGTH_SHORT).show(); }
+        catch (android.content.ActivityNotFoundException e) { imageFor = null; Toast.makeText(this, "No app to pick an image with", Toast.LENGTH_SHORT).show(); }
     }
     private void readImage(String key, Uri u) {
+        reading++;
         new Thread(() -> {
             android.graphics.Bitmap b = null;
             try { b = Custom.read(this, u); } catch (Exception | OutOfMemoryError e) {} // not an image, or the app behind it failed
             android.graphics.Bitmap r = b;
             runOnUiThread(() -> {
+                reading--;
                 try {
                     if (r == null) throw new java.io.IOException();
                     Custom.setImage(this, key, r);
