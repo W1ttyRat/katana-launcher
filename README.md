@@ -24,9 +24,9 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 - **Backup:** export the home screen, folders, settings, custom apps and loadouts to a file and import it again.
 - **Widgets:** Katana's own, plus widgets from any other app, picked from a searchable list with app icons. Move and resize them on the grid.
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
-- **Custom apps:** give any app its own name, image, border style and glow color from its long-press menu. Each one can be reset.
+- **Custom apps:** give any app its own name, image, border style, glow color and slash style from its long-press menu. Each one can be reset.
 - **Themes:** change the accent and glow color, take both from the wallpaper, and set glass opacity and corner shape. One tap resets it all.
-- **Blade slash:** a fast glowing cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed is adjustable.
+- **Blade slash:** a fast glowing cut when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed, color, angle and sparks are adjustable. Haptics and a sound are optional.
 - **Cut gestures:** draw a quick diagonal cut across the home screen to open an app, an app shortcut or a folder, or to switch loadouts. Each of the four directions is set in Settings. A direction that is set also catches page swipes, app list swipes and scrolling in a widget that are slanted that way, so keep those straight.
 - **Reactive glow:** the screen edges and dock frame can turn red on low battery, pulse while charging, and follow the weather and time of day. Each one is off until you turn it on in Settings.
 - **Scanlines:** optional faint lines over the home screen, off by default.

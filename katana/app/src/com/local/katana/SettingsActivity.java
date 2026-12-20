@@ -1,4 +1,4 @@
-// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, loadouts, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, reactive glow toggles, blade slash toggles and speed, and what a cut across the home screen does. Opened from the home long-press menu.
+// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, loadouts, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, reactive glow toggles, blade slash toggles, speed and style, and what a cut across the home screen does. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -172,7 +172,7 @@ public class SettingsActivity extends Activity {
 
         int speed = 0;
         for (int i = 0; i < Slash.MS.length; i++) if (Slash.MS[i] == Slash.ms(this)) speed = i;
-        int sel = speed;
+        int sel = speed, sc = hp.getInt(Slash.COLOR, 0);
         section("Blade slash",
                 toggle(hp, Slash.LIST, Slash.enabled(hp, Slash.LIST), "Opening the app list", "Cut wipes the list in"),
                 toggle(hp, Slash.LAUNCH, Slash.enabled(hp, Slash.LAUNCH), "Launching an app", "Adds about 150 ms before the app opens"),
@@ -181,7 +181,16 @@ public class SettingsActivity extends Activity {
                 row(R.drawable.ic_palette, "Speed", Slash.SPEEDS[sel], true, chevron(), () -> Hud.show(Hud.dialog(this)
                         .setTitle("Slash speed")
                         .setSingleChoiceItems(Slash.SPEEDS, sel, (d, w) -> { hp.edit().putInt(Slash.SPEED, Slash.MS[w]).apply(); d.dismiss(); render(); })
-                        )));
+                        )),
+                row(R.drawable.ic_palette, "Color", sc == 0 ? "Same as the theme" : Hud.colorName(sc), true, swatch(sc == 0 ? theme.glow : Theme.readable(sc)), () -> Hud.show(
+                        Hud.pickColor(this, "Slash color", "Hex color, like #8F86FF. Dark colors are lightened to stay visible.", sc == 0 ? null : sc, Hud::show, v -> { hp.edit().putInt(Slash.COLOR, v).apply(); render(); })
+                                .setNeutralButton("Same as the theme", (d, w) -> { hp.edit().remove(Slash.COLOR).apply(); render(); }))),
+                choiceRow(hp, Slash.ANGLE, "Angle", Slash.ANGLES),
+                choiceRow(hp, Slash.SPARKS, "Sparks", Slash.AMOUNTS),
+                toggle(hp, Slash.HAPTICS, hp.getBoolean(Slash.HAPTICS, false), "Haptics",
+                        Settings.System.getInt(getContentResolver(), Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0 ? "No effect while touch feedback is off in the system settings" : "A short vibration when the cut lands"),
+                toggle(hp, Slash.SOUND, hp.getBoolean(Slash.SOUND, false), "Sound", "A swish, never in silent or vibrate mode"),
+                row(R.drawable.ic_palette, "Preview", "Play the slash here", true, chevron(), () -> Slash.play(findViewById(android.R.id.content), null, Slash.ms(this), true, null)));
         if (getSystemService(PowerManager.class).isPowerSaveMode()) {
             TextView off = text("Slashes are paused while power saving is on.", 13, theme.glow);
             off.setPadding(dp(8), 0, dp(8), dp(16));

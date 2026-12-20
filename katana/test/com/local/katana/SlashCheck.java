@@ -1,4 +1,4 @@
-// Unit tests for Slash.keep, the polygon clipping behind the slash's opening, and Slash.direction, which tells cuts from swipes; assembleDebug runs it before packaging.
+// Unit tests for Slash.keep, the polygon clipping behind the slash's opening, and Slash.direction, which tells cuts from swipes, and the sound; assembleDebug runs it before packaging.
 package com.local.katana;
 import java.util.Arrays;
 import org.junit.Test;
@@ -22,6 +22,12 @@ public class SlashCheck {
             { -100, 249, 2 }, { -100, 251, -1 },                       // steepest going down, about 68
         };
         for (int[] x : t) if (Slash.direction(x[0], x[1], 96) != x[2]) throw new AssertionError(Arrays.toString(x) + " gave " + Slash.direction(x[0], x[1], 96));
+    }
+    @Test public void swish() {
+        short[] s = Slash.swish();
+        int peak = 0;
+        for (short x : s) peak = Math.max(peak, Math.abs(x));
+        if (peak < 3000 || Math.abs(s[0]) > 300 || Math.abs(s[s.length - 1]) > 300) throw new AssertionError("peak " + peak + ", ends " + s[0] + " " + s[s.length - 1]); // heard, and no click at either end
     }
     static void same(float[] got, float... want) {
         if (!Arrays.equals(got, want)) throw new AssertionError(Arrays.toString(got) + " != " + Arrays.toString(want));
