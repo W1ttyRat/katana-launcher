@@ -28,9 +28,11 @@ final class Sheath {
         for (Iterator<String> i = o.keys(); i.hasNext(); ) { int m = o.getInt(i.next()); if (m < 0 || m > 24 * 60) throw new JSONException("bad limit"); }
         return o.toString();
     }
-    /** Key of a sheathed app in the package, or null. */
-    static String in(Context c, String pkg) {
-        for (Iterator<String> i = apps(c).keys(); i.hasNext(); ) { String k = i.next(); if (k.startsWith(pkg + "/")) return k; }
+    /** Key of a sheathed app in the package of a shortcut saved as "package/id", or null; a restored backup may hold one without the slash. */
+    static String in(Context c, String shortcut) {
+        String pkg = shortcut.substring(0, shortcut.indexOf('/') + 1);
+        if (pkg.isEmpty()) return null;
+        for (Iterator<String> i = apps(c).keys(); i.hasNext(); ) { String k = i.next(); if (k.startsWith(pkg)) return k; }
         return null;
     }
 

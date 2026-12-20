@@ -386,7 +386,7 @@ public class LauncherActivity extends Activity {
         else if (home.folders.containsKey(action)) openFolder(action);
         else if (action.startsWith(Slash.SHORTCUT)) {
             String s = action.substring(Slash.SHORTCUT.length());
-            guard(Sheath.in(this, s.substring(0, s.indexOf('/'))), () -> repo.startShortcut(s, desk));
+            guard(Sheath.in(this, s), () -> repo.startShortcut(s, desk));
         }
         else if (action.startsWith(Loadouts.CUT) && Loadouts.find(Loadouts.list(this, home.loadout), action.substring(Loadouts.CUT.length())) != null) switchLoadout(action.substring(Loadouts.CUT.length()));
         else Toast.makeText(this, "Not in this loadout, or no longer there", Toast.LENGTH_SHORT).show();
