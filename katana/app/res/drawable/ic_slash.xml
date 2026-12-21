@@ -1,0 +1,2 @@
+<!-- Settings icon, tinted in code -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M21,3L6,15l3,3zM5,16l3,3l-3,2l-2,-2z"/></vector>

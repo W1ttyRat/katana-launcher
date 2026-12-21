@@ -45,7 +45,7 @@ adb reboot
 
 - In Katana Settings, turn on location and allow "all the time".
 - Expect a temperature on the neon clock within a minute (needs network).
-- Settings > Appearance > Temperature unit: pick each option. Expect the neon clock and HUD weather to switch between °, °C and °F at once, with the number converted for °F.
+- Settings > Home screen > Temperature unit: pick each option. Expect the neon clock and HUD weather to switch between °, °C and °F at once, with the number converted for °F.
 - Deny location permanently, tap the location row again. Expect the app settings screen to open.
 
 ## 6. Package install and uninstall
@@ -78,12 +78,14 @@ adb shell settings put system accelerometer_rotation 1
 
 - Expect the monospace HUD font on home labels, the dock, the app list, folders, menus, dialogs and Settings.
 - Expect the dock in a violet frame and the Remove bar in a pink frame, both with angled corner brackets; dialogs on an opaque violet frame.
-- In Settings > Appearance, Scanlines is off on a fresh install. Turn it on, go home: expect faint horizontal lines over the whole screen, and taps, drags and drops still work through them.
-- Settings > Appearance > Icon border defaults to White hairline. Pick each of the six styles: expect home, dock, folder and app list icons to redraw with it. "Rim from app color" and "Glass tinted by app color" differ per app; grey icons get white. Force-stop and reopen: expect the choice kept.
+- In Settings > Theme, Scanlines is off on a fresh install. Turn it on, go home: expect faint horizontal lines over the whole screen, and taps, drags and drops still work through them.
+- Settings > Home screen > Icon border defaults to White hairline. Pick each of the six styles: expect home, dock, folder and app list icons to redraw with it. "Rim from app color" and "Glass tinted by app color" differ per app; grey icons get white. Force-stop and reopen: expect the choice kept.
 
 ## 9. HUD widgets
 
 - Add HUD time, HUD battery, HUD weather and HUD next alarm. Expect time and date, a 10-segment bar with percent and status, temperature and condition (after the first weather fetch), next alarm time.
+- Tap each Katana widget. Expect the clocks and next alarm to open the alarms, a date the calendar, battery the battery page, and a temperature the weather app (Katana Settings while there is no temperature). In a custom widget each field opens its own app or page.
+- Settings: open each page, go back with the title and with the back gesture. Expect the main page, and from there the home screen.
 - Plug in the charger: expect "CHARGING" and the lit segments pulsing; unplug: expect a still bar.
 - Set or change an alarm in the clock app, go home: expect HUD next alarm to show it (weekday added when not today).
 - Long-press a HUD widget, drop in place, Style: change text size, alignment, accent and fields. Expect each change at once. Turning on "Calendar event" asks for calendar access; after allowing, expect the next event when it is sooner than the alarm.
@@ -109,11 +111,11 @@ adb shell settings put system accelerometer_rotation 1
 - Long-press and swipe sideways on an empty spot in the recent row. Expect nothing to happen, also on the home screen behind it.
 - Search "ma". Expect Maps before Gmail, and Enter to open the first result.
 - Scroll the app list down, go back, open it again. Expect it at the top.
-- Long-press an app, "Hide from app list". Expect it gone from the list, recent row and search, but kept on home. Settings > Hidden apps brings it back.
+- Long-press an app, "Hide from app list". Expect it gone from the list, recent row and search, but kept on home. Settings > Home screen > Hidden apps brings it back.
 
 ## 12. Notification dots
 
-- Settings > Notification dots, allow access. Expect a pink dot on apps with a notification, also on a folder holding one, and no dot once it is cleared. Turn access off: expect no dots.
+- Settings > System access > Notification dots, allow access. Expect a pink dot on apps with a notification, also on a folder holding one, and no dot once it is cleared. Turn access off: expect no dots.
 
 ## 13. Backup
 
@@ -123,7 +125,7 @@ adb shell settings put system accelerometer_rotation 1
 
 ## 14. Theme
 
-- Settings > Appearance: pick an accent, a glow color, a glass opacity and a corner shape. Expect Settings, dialogs, dock, app list, folders, icon tiles, blade slash and all Katana widgets to follow.
+- Settings > Theme: pick an accent, a glow color, a glass opacity and a corner shape. Expect Settings, dialogs, dock, app list, folders, icon tiles, blade slash and all Katana widgets to follow.
 - Accent color > Custom, enter `000000`. Expect a grey that still reads as text. Enter `xyz`: expect a message and no change.
 - Turn on "Colors from wallpaper", change the wallpaper, go home. Expect new colors, also on the widgets.
 - Force-stop and reopen. Expect the theme kept. Export, reset the theme, import. Expect it back.
@@ -143,7 +145,7 @@ adb shell settings put system accelerometer_rotation 1
 
 ## 16. Loadouts
 
-- Settings > Loadouts > New loadout, name it. Expect it in use, with the same home screen as before.
+- Settings > Loadouts and backup > New loadout, name it. Expect it in use, with the same home screen as before.
 - Change its accent and icon border, move icons, remove a widget, add another. Switch to Main and back, from Settings and from the home long-press menu. Expect both setups as they were left, with folders and working widgets.
 - Force-stop, reopen, switch again. Expect nothing lost.
 - Set a cut to a loadout and draw it. Rename the loadout: expect the cut to follow. Delete it: expect only a message.

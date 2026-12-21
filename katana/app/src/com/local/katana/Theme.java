@@ -1,4 +1,4 @@
-// The look picked in Settings > Appearance: accent and glow color (or the wallpaper's), glass opacity and corner shape, with the drawables and widget updates built from it. Saved in the "home" prefs.
+// The look picked in Settings > Theme: accent and glow color (or the wallpaper's), glass opacity and corner shape, with the drawables and widget updates built from it. Saved in the "home" prefs.
 package com.local.katana;
 import android.app.WallpaperColors;
 import android.app.WallpaperManager;

@@ -28,6 +28,11 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.RemoteViews;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.ResolveInfo;
+import android.provider.AlarmClock;
+import android.provider.Settings;
 import java.util.ArrayList;
 import java.util.List;
 public class HudWidget extends AppWidgetProvider {
@@ -41,7 +46,7 @@ public class HudWidget extends AppWidgetProvider {
     static final String[][] FIELDS = { { "Time", "Date" }, { "Segment bar", "Percent", "Status" }, { "Temperature", "Condition" }, { "Alarm", "Calendar event" } };
     // fields of the custom widget; its "order" pref holds their indexes as digits, in the order shown
     static final String[] CUSTOM_FIELDS = { "Time", "Date", "Battery", "RAM", "Storage", "Steps", "Network speed", "Weather", "Next alarm" };
-    static final int RAM = 3, STEPS = 5, NET = 6;
+    static final int DATE = 1, RAM = 3, STEPS = 5, NET = 6, FORECAST = 7, ALARM = 8;
     private static final int[] LETTERS = { 5, 10, 8, 8, 9, 11, 15, 0, 0 }; // room kept for the longest usual value, so the text size does not jump with it
     static final String[] SIZES = { "Small", "Medium", "Large" }, ALIGNS = { "Left", "Center", "Right" }, ACCENTS = { "Theme accent", "Theme glow", "Cyan", "Amber", "White" };
     static final int[] SP = { 22, 34, 52 }, GRAVITY = { Gravity.START, Gravity.CENTER_HORIZONTAL, Gravity.END };
@@ -87,8 +92,11 @@ public class HudWidget extends AppWidgetProvider {
         th.panel(v, new int[] { th.glass(0x66), th.glass(0x66) }, th.corners == Theme.ROUNDED ? 28 : 4, 0x73);
         v.setInt(R.id.hud_root, "setGravity", GRAVITY[p.getInt(id + "align", 0)] | Gravity.CENTER_VERTICAL);
         String main = null, sub = null;
+        PendingIntent open = null;
         if (k == TIME) {
             show(v, R.id.hud_time, f0); show(v, R.id.hud_date, f1);
+            open = tap(c, ALARM);
+            v.setOnClickPendingIntent(R.id.hud_date, tap(c, DATE));
         } else if (k == BATTERY) {
             BatteryManager bm = c.getSystemService(BatteryManager.class);
             int level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
@@ -99,16 +107,19 @@ public class HudWidget extends AppWidgetProvider {
                 v.setImageViewBitmap(R.id.hud_bar_b, charging ? bar(c, level, accent, 90) : bar(c, level, accent, 255));
             }
             if (f1) main = level + "%";
+            open = tap(c, 2);
             if (f2) sub = charging ? "CHARGING" : "BATTERY";
         } else if (k == WEATHER) {
             SharedPreferences w = c.getSharedPreferences("w", 0);
             if (f0) main = temperature(w);
+            open = tap(c, FORECAST);
             if (f1) sub = condition(w.getInt("c", -1));
         } else if (k == CUSTOM) {
             rows(c, v, order(c, id), size, GRAVITY[p.getInt(id + "align", 0)], accent, m.getAppWidgetOptions(id));
         } else {
             String[] n = next(c, f0, f1);
             main = n[0]; sub = n[1];
+            open = n[2] == null ? tap(c, ALARM) : tap(c, DATE, new Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/" + n[2])));
         }
         float sp = fit(size, k == TIME ? 5 : main == null ? 0 : main.length(), // "00:00"
                 m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), c.getResources().getConfiguration().fontScale);
@@ -117,6 +128,7 @@ public class HudWidget extends AppWidgetProvider {
         // the font leaves blank space above and below capitals; at Large that pushed the second line out of a one-row widget
         float tight = size == SP[2] && main != null && sub != null ? -0.3f * sp : 0;
         for (int t : new int[] { R.id.hud_main, R.id.hud_sub }) v.setViewLayoutMargin(t, RemoteViews.MARGIN_TOP, tight, TypedValue.COMPLEX_UNIT_SP);
+        if (open != null) v.setOnClickPendingIntent(R.id.hud_root, open); // each field of a custom widget has its own
         text(v, R.id.hud_main, main); text(v, R.id.hud_sub, sub);
         m.updateAppWidget(id, v);
     }
@@ -152,6 +164,7 @@ public class HudWidget extends AppWidgetProvider {
                 RemoteViews cell = new RemoteViews(c.getPackageName(), R.layout.hud_cell);
                 cell.setInt(R.id.hud_cell, "setGravity", gravity);
                 if (j < texts.length) {
+                    if (n > 0) cell.setOnClickPendingIntent(R.id.hud_cell, tap(c, order.charAt(j) - '0'));
                     boolean clock = texts[j] == null;
                     int t = clock ? R.id.hud_cell_clock : R.id.hud_cell_text;
                     show(cell, t, true);
@@ -207,6 +220,44 @@ public class HudWidget extends AppWidgetProvider {
         }
     }
 
+    /** Opens the app or system page for a custom widget field; the other widgets use the same ones. */
+    static PendingIntent tap(Context c, int field) {
+        Intent i;
+        switch (field) {
+            case DATE: i = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR); break;
+            case 2: i = new Intent(Intent.ACTION_POWER_USAGE_SUMMARY); break;
+            case RAM: i = new Intent(Settings.ACTION_APPLICATION_SETTINGS); break;
+            case 4: i = new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS); break;
+            case STEPS: i = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_FITNESS); break;
+            case NET: i = new Intent(Settings.ACTION_WIRELESS_SETTINGS); break;
+            case FORECAST:
+                i = c.getSharedPreferences("w", 0).contains("t") ? weatherApp(c) : null;
+                if (i == null) i = new Intent(c, SettingsActivity.class); // no temperature: location is allowed there
+                break;
+            default: i = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
+        }
+        return tap(c, field, i);
+    }
+    private static PendingIntent tap(Context c, int code, Intent i) {
+        return PendingIntent.getActivity(c, code, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private static Intent weather; // kept, as a custom widget redraws every 3 seconds
+    /** Opens the default weather app, else one with "weather" in its package name, as many don't declare the category; null if there is none. */
+    private static Intent weatherApp(Context c) {
+        PackageManager pm = c.getPackageManager();
+        if (weather != null && pm.resolveActivity(weather, 0) != null) return new Intent(weather);
+        weather = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_WEATHER);
+        if (pm.resolveActivity(weather, PackageManager.MATCH_DEFAULT_ONLY) != null) return new Intent(weather); // starting it needs the default category too
+        weather = null;
+        for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0))
+            if (r.activityInfo.packageName.contains("weather")) {
+                weather = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(r.activityInfo.packageName, r.activityInfo.name);
+                return new Intent(weather);
+            }
+        return null;
+    }
+
     private static void show(RemoteViews v, int id, boolean on) { v.setViewVisibility(id, on ? View.VISIBLE : View.GONE); }
     private static void text(RemoteViews v, int id, String s) { show(v, id, s != null); if (s != null) v.setTextViewText(id, s); }
 
@@ -252,10 +303,11 @@ public class HudWidget extends AppWidgetProvider {
         return "--";
     }
 
-    /** {time, label} of the earlier of the next alarm and the next calendar event in the coming week. */
+    /** {time, label, start in ms or null for an alarm} of the earlier of the next alarm and the next calendar event in the coming week. */
     private static String[] next(Context c, boolean alarm, boolean event) {
         long when = Long.MAX_VALUE;
         String what = null;
+        boolean cal = false;
         AlarmManager.AlarmClockInfo a = alarm ? c.getSystemService(AlarmManager.class).getNextAlarmClock() : null;
         if (a != null) { when = a.getTriggerTime(); what = "ALARM"; }
         if (event && c.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED) {
@@ -264,12 +316,12 @@ public class HudWidget extends AppWidgetProvider {
             ContentUris.appendId(u, now); ContentUris.appendId(u, now + 7 * DateUtils.DAY_IN_MILLIS);
             try (Cursor q = c.getContentResolver().query(u.build(), new String[] { Instances.BEGIN, Instances.TITLE },
                     Instances.ALL_DAY + "=0 AND " + Instances.BEGIN + ">=?", /* all-day events start at UTC midnight */ new String[] { String.valueOf(now) }, Instances.BEGIN)) {
-                if (q != null && q.moveToFirst() && q.getLong(0) < when) { when = q.getLong(0); what = q.getString(1) == null ? "EVENT" : q.getString(1); }
+                if (q != null && q.moveToFirst() && q.getLong(0) < when) { cal = true; when = q.getLong(0); what = q.getString(1) == null ? "EVENT" : q.getString(1); }
             } catch (RuntimeException e) { /* calendar provider missing: alarm only */ }
         }
-        if (what == null) return new String[] { "--:--", alarm ? "NO ALARM" : "NO EVENTS" };
+        if (what == null) return new String[] { "--:--", alarm ? "NO ALARM" : "NO EVENTS", alarm ? null : String.valueOf(System.currentTimeMillis()) };
         String day = DateUtils.isToday(when) ? "" : " " + DateUtils.formatDateTime(c, when, DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_WEEKDAY).toUpperCase();
-        return new String[] { DateUtils.formatDateTime(c, when, DateUtils.FORMAT_SHOW_TIME), what + day };
+        return new String[] { DateUtils.formatDateTime(c, when, DateUtils.FORMAT_SHOW_TIME), what + day, cal ? String.valueOf(when) : null };
     }
 
     /** Style menu for a HUD widget, opened from its long-press menu. */
