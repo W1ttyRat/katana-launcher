@@ -1,4 +1,4 @@
-// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search with quick commands and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets, a diagonal cut across the home screen runs the action set for its direction, a swipe down on an app icon runs the one set for that app. Also switches loadouts, from the menu, a cut, the clock or the charger.
+// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search with quick commands and letter rail; long-press on an app or folder opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets and more, a diagonal cut across the home screen runs the action set for its direction, a swipe down opens the notifications, or on an app icon runs the action set for that app. Also switches loadouts, from the menu, a cut, the clock or the charger.
 package com.local.katana;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -362,8 +362,9 @@ public class LauncherActivity extends Activity {
             @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
                 if (railTouch || menu != null || folderKey != null || Math.abs(vy) < Math.abs(vx) || Math.abs(vy) < 1500) return false;
                 if (!drawerOpen && vy < 0) { swiped = true; showDrawer(true); }
-                else if (!drawerOpen && home.swipes.containsKey(downApp) && e2.getY() - cutY > Math.abs(e2.getX() - cutX)) { // down as a whole, not a page swipe that ends downwards
-                    swiped = true; runAction(home.swipes.get(downApp));
+                else if (!drawerOpen && e2.getY() - cutY > Math.abs(e2.getX() - cutX)) { // down as a whole, not a page swipe that ends downwards
+                    if (home.swipes.containsKey(downApp)) { swiped = true; runAction(home.swipes.get(downApp)); }
+                    else return !scrolls(pager, (int) cutX, (int) cutY) && (swiped = openNotifications());
                 }
                 else if (drawerOpen && vy > 0 && !list.canScrollVertically(-1)) showDrawer(false);
                 else return false;
@@ -378,6 +379,26 @@ public class LauncherActivity extends Activity {
         gestures.onTouchEvent(e);
         if (swiped) e.setAction(MotionEvent.ACTION_CANCEL); // a short swipe ends on the icon or widget it started on, which must not count as a tap too
         return super.dispatchTouchEvent(e);
+    }
+
+    /** Whether something under this point of the window scrolls up or down, like a list in a widget. */
+    private static boolean scrolls(View v, int x, int y) {
+        int[] at = new int[2];
+        v.getLocationInWindow(at);
+        if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return false;
+        if (v.canScrollVertically(1) || v.canScrollVertically(-1)) return true;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (scrolls(((ViewGroup) v).getChildAt(i), x, y)) return true;
+        return false;
+    }
+
+    /** Pulls down the notifications; false where the phone does not allow it. Android has no public call for this, launchers use this one. */
+    @android.annotation.SuppressLint("WrongConstant")
+    private boolean openNotifications() {
+        try {
+            Object bar = getSystemService("statusbar");
+            bar.getClass().getMethod("expandNotificationsPanel").invoke(bar);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) { return false; }
     }
 
     /** Turns a quick diagonal stroke on the home screen into a cut if its direction has an action, which runs when the finger lifts. True while the touch belongs to a cut. */
