@@ -91,7 +91,7 @@ To give an app a swipe action, long-press it on the home screen or in the dock a
 
 To hide an app, long-press it in the app list. Settings > Home screen > Hidden apps brings it back.
 
-To sheathe an app, long-press it anywhere and tap Sheathe. "Daily limit" in the same menu needs usage access; once the time is used up, Katana does not open the app until midnight. It does not close an app that is already open, and notifications and other apps can still open it.
+To sheathe an app, long-press it anywhere and tap Sheathe. "Daily limit" in the same menu needs usage access; once the time is used up, Katana does not open the app until midnight. It does not close an app that is already open, and notifications, Katana widgets and other apps can still open it.
 
 Settings > System access > Notification dots opens the notification access page. If Android calls it a restricted setting because the APK was downloaded, open App info for Katana, tap the menu and allow restricted settings first.
 
