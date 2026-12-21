@@ -86,7 +86,7 @@ public class LauncherActivity extends Activity {
     private View scan, footprint; // scanline overlay; drop target outline
     private final List<AppRepo.App> shown = new ArrayList<>(); // app list filtered by the search text
     private boolean drawerOpen, railTouch;
-    private PopupWindow menu; // open app menu, its icon, and the drag that moving the finger starts
+    private PopupWindow menu; // open app or folder menu, its icon, and the drag that moving the finger starts
     private View menuOwner;
     private Runnable menuDrag;
     private float downX, downY;
@@ -819,7 +819,7 @@ public class LauncherActivity extends Activity {
         if (fo != null) {
             v = folderIcon(fo);
             v.setOnClickListener(x -> openFolder(key));
-            v.setOnLongClickListener(x -> { dragIcon(x, cell); return true; }); // move, or drop on Remove
+            v.setOnLongClickListener(x -> { folderMenu(x, key, cell); return true; });
         } else if (a != null) {
             v = item(); bind(v, a); v.setTag(key); // the tag marks an app icon that can have a swipe action
             v.setOnClickListener(x -> launch(a, x, null));
@@ -945,18 +945,20 @@ public class LauncherActivity extends Activity {
     }
 
     private void homeMenu(int cell) {
-        List<String> items = new ArrayList<>(Arrays.asList("Add widget", "Settings", "Add page"));
-        boolean more = home.pages > 1;
-        if (more) items.add("Remove this page");
-        if (Loadouts.list(this, home.loadout).size() > 1) items.add("Switch loadout");
-        show(Hud.dialog(this)
-                .setItems(items.toArray(new String[0]), (d, w) -> {
-                    if (w == 0) pickWidget(cell);
-                    else if (w == 1) startActivity(new Intent(this, SettingsActivity.class));
-                    else if (w == 2) addPage();
-                    else if (w == 3 && more) removePage(cell / home.pageCells());
-                    else pickLoadout();
-                }));
+        java.util.Map<String, Runnable> items = new java.util.LinkedHashMap<>();
+        items.put("Add widget", () -> pickWidget(cell));
+        items.put("Wallpaper", this::pickWallpaper);
+        items.put("Settings", () -> startActivity(new Intent(this, SettingsActivity.class)));
+        items.put("Add page", this::addPage);
+        if (home.pages > 1) items.put("Remove this page", () -> removePage(cell / home.pageCells()));
+        if (Loadouts.list(this, home.loadout).size() > 1) items.put("Switch loadout", this::pickLoadout);
+        String[] names = items.keySet().toArray(new String[0]);
+        show(Hud.dialog(this).setItems(names, (d, w) -> items.get(names[w]).run()));
+    }
+
+    private void pickWallpaper() {
+        try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")); }
+        catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, "No app to pick a wallpaper with", Toast.LENGTH_SHORT).show(); }
     }
 
     private void addPage() {
@@ -1186,10 +1188,7 @@ public class LauncherActivity extends Activity {
 
     /** Shortcuts, then add/remove, swipe action (home icons only), customize, sheathe, daily limit, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
     private void appMenu(View v, AppRepo.App a, Runnable unpin, Runnable dragIt) {
-        v.getParent().requestDisallowInterceptTouchEvent(true); // keep the finger's moves coming to the icon, not to a scrolling list
-        if (menu != null) menu.dismiss(); // two fingers can long-press two icons at once
-        LinearLayout items = new LinearLayout(this);
-        items.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout items = menuItems();
         int dpi = getResources().getDisplayMetrics().densityDpi;
         for (ShortcutInfo s : repo.shortcuts(a)) menuItem(items, s.getShortLabel(), repo.shortcutIcon(s, dpi), () -> { guard(a.key, () -> repo.startShortcut(s, v)); closeAll(); });
         if (unpin == null) {
@@ -1218,11 +1217,38 @@ public class LauncherActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.info.getComponentName().getPackageName(), null)));
             closeAll();
         });
+        openMenu(v, a.label, a.key, items, dragIt);
+    }
 
+    /** Open, rename and remove. Moving the finger drags the folder, like an app. */
+    private void folderMenu(View v, String key, int cell) {
+        HomeStore.Folder f = home.folders.get(key);
+        LinearLayout items = menuItems();
+        menuItem(items, "Open", null, () -> openFolder(key));
+        menuItem(items, "Rename", null, () -> show(Hud.ask(this, "Rename folder", null, f.name, "Name", s -> {
+            if (s.isEmpty() || home.folders.get(key) != f) return;
+            f.name = s; home.save(); buildGrid();
+        })));
+        menuItem(items, "Remove", null, () -> show(Hud.dialog(this).setMessage("Remove " + f.name + " from the home screen? Its apps stay in the app list.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (d, w) -> { if (key.equals(home.cells[cell])) { home.clear(cell); home.save(); buildGrid(); } })));
+        openMenu(v, f.name, null, items, () -> dragIcon(v, cell));
+    }
+
+    private LinearLayout menuItems() {
+        LinearLayout items = new LinearLayout(this);
+        items.setOrientation(LinearLayout.VERTICAL);
+        return items;
+    }
+
+    /** Shows the rows made with menuItem in a menu at the icon v, named title for screen readers. app: see Slash.play. */
+    private void openMenu(View v, String title, String app, LinearLayout items, Runnable dragIt) {
+        v.getParent().requestDisallowInterceptTouchEvent(true); // keep the finger's moves coming to the icon, not to a scrolling list
+        if (menu != null) menu.dismiss(); // two fingers can long-press two icons at once
         android.widget.ScrollView box = new android.widget.ScrollView(this);
         box.addView(items);
         box.setPadding(dp(2), dp(8), dp(2), dp(8)); // rows scroll inside the frame, clear of its corners
-        box.setAccessibilityPaneTitle("Menu for " + a.label);
+        box.setAccessibilityPaneTitle("Menu for " + title);
         box.measure(View.MeasureSpec.makeMeasureSpec(Math.min(dp(320), getWindow().getDecorView().getWidth() - dp(32)), View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
         PopupWindow m = new PopupWindow(box, box.getMeasuredWidth(), 0, true);
         m.setBackgroundDrawable(Hud.frame(this, theme.accent, 0xF20D0E14)); // like Hud.show
@@ -1236,10 +1262,10 @@ public class LauncherActivity extends Activity {
         m.setOnDismissListener(() -> { v.removeOnAttachStateChangeListener(gone); if (menu == m) menu = null; });
         menu = m; menuOwner = v; menuDrag = dragIt;
         m.showAsDropDown(v);
-        slashMenu(v, a.key, false);
+        slashMenu(v, app, false);
     }
 
-    /** Adds a row to an app menu; its label wraps. icon may be null. */
+    /** Adds a row to an app or folder menu; its label wraps. icon may be null. */
     private void menuItem(LinearLayout items, CharSequence label, Drawable icon, Runnable action) {
         TextView t = new TextView(this);
         t.setText(label); t.setTextColor(Color.WHITE); t.setTextSize(16); t.setGravity(Gravity.CENTER_VERTICAL);
