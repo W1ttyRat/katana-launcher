@@ -31,7 +31,6 @@ import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
-import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -48,7 +47,7 @@ import android.widget.GridLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
+import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.text.Normalizer;
@@ -59,7 +58,6 @@ import java.util.List;
 import org.json.JSONObject;
 public class LauncherActivity extends Activity {
     private static final int HOST_ID = 1024, REQ_BIND = 1, REQ_CONFIG = 2, REQ_IMAGE = 3;
-    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003, HIDE = 1004, SHEATHE = 1005, LIMIT = 1006, CUSTOMIZE = 1007, SWIPE = 1008; // app menu items; shortcuts use 0..n
     private static final String RAIL = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private AppRepo repo;
     private IconRenderer icons;
@@ -89,7 +87,7 @@ public class LauncherActivity extends Activity {
     private View scan, footprint; // scanline overlay; drop target outline
     private final List<AppRepo.App> shown = new ArrayList<>(); // app list filtered by the search text
     private boolean drawerOpen, railTouch;
-    private PopupMenu menu; // open app menu, its icon, and the drag that moving the finger starts
+    private PopupWindow menu; // open app menu, its icon, and the drag that moving the finger starts
     private View menuOwner;
     private Runnable menuDrag;
     private float downX, downY;
@@ -416,6 +414,7 @@ public class LauncherActivity extends Activity {
         super.onNewIntent(i);
         if (hasWindowFocus() && !drawerOpen && folderKey == null) pager.go(0); // Home pressed on the home screen; coming back from an app keeps the page
         closeFolder(); showDrawer(false);
+        if (menu != null) menu.dismiss();
         if (dialog != null) dialog.dismiss();
     }
     @Override protected void onStart() {
@@ -542,7 +541,7 @@ public class LauncherActivity extends Activity {
     }
     private void dim(ImageView icon, String key) { icon.setImageAlpha(Sheath.apps(this).has(key) ? 89 : 255); } // the picture only, so the notification dot stays bright
 
-    /** Slash for a menu or dialog: clip wipes in a dialog window; a popup menu only gets the blade over its icon. app: see Slash.play. */
+    /** Slash for a menu or dialog: clip wipes in a dialog window; an app menu only gets the blade over its icon. app: see Slash.play. */
     private void slashMenu(View v, String app, boolean clip) { if (Slash.on(this, Slash.MENU)) Slash.play(v, app, Slash.ms(this), clip, null); }
 
     /** Shows a home screen dialog in place of the one before: two fingers can long-press two spots at once. */
@@ -1129,51 +1128,72 @@ public class LauncherActivity extends Activity {
     /** Shortcuts, then add/remove, swipe action (home icons only), customize, sheathe, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
     private void appMenu(View v, AppRepo.App a, Runnable unpin, Runnable dragIt) {
         v.getParent().requestDisallowInterceptTouchEvent(true); // keep the finger's moves coming to the icon, not to a scrolling list
-        PopupMenu m = new PopupMenu(this, v);
-        Menu mm = m.getMenu();
-        List<ShortcutInfo> sc = repo.shortcuts(a);
+        if (menu != null) menu.dismiss(); // two fingers can long-press two icons at once
+        LinearLayout items = new LinearLayout(this);
+        items.setOrientation(LinearLayout.VERTICAL);
         int dpi = getResources().getDisplayMetrics().densityDpi;
-        for (int i = 0; i < sc.size(); i++) mm.add(0, i, i, sc.get(i).getShortLabel()).setIcon(repo.shortcutIcon(sc.get(i), dpi));
-        if (unpin == null) mm.add(1, ADD, 100, "Add to home"); else mm.add(1, REMOVE, 100, "Remove"); // order: after the shortcuts
-        if (unpin == null) mm.add(1, HIDE, 101, "Hide from app list");
+        for (ShortcutInfo s : repo.shortcuts(a)) menuItem(items, s.getShortLabel(), repo.shortcutIcon(s, dpi), () -> { guard(a.key, () -> repo.startShortcut(s, v)); closeAll(); });
+        if (unpin == null) {
+            menuItem(items, "Add to home", null, () -> addToHome(a));
+            menuItem(items, "Hide from app list", null, () -> { AppRepo.hide(this, a.key, true); filter(); Toast.makeText(this, "Hidden, undo in Settings > Home screen > Hidden apps", Toast.LENGTH_SHORT).show(); });
+        } else menuItem(items, "Remove", null, () -> {
+            String k = folderKey;
+            unpin.run(); home.save(); buildGrid(); closeAll();
+            if (k != null && home.folders.containsKey(k)) openFolder(k); // show what is left
+        });
         if (v.getTag() != null) {
             String now = home.swipes.get(a.key), label = now == null ? "Not set" : SettingsActivity.actionLabel(this, repo, home, now);
-            mm.add(1, SWIPE, 101, "Swipe down: " + (label == null ? "Unavailable" : label));
-        }
-        mm.add(1, CUSTOMIZE, 101, "Customize");
-        boolean sheathed = Sheath.apps(this).has(a.key);
-        mm.add(1, SHEATHE, 101, sheathed ? "Unsheathe" : "Sheathe");
-        if (sheathed) mm.add(1, LIMIT, 101, "Daily limit");
-        mm.add(1, INFO, 101, "App info");
-        if ((a.info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0) mm.add(1, UNINSTALL, 102, "Uninstall");
-        m.setForceShowIcon(true);
-        m.setOnMenuItemClickListener(it -> {
-            int id = it.getItemId();
-            if (id < sc.size()) guard(a.key, () -> repo.startShortcut(sc.get(id), v));
-            else if (id == ADD) addToHome(a);
-            else if (id == REMOVE) { unpin.run(); home.save(); buildGrid(); }
-            else if (id == HIDE) { AppRepo.hide(this, a.key, true); filter(); Toast.makeText(this, "Hidden, undo in Settings > Home screen > Hidden apps", Toast.LENGTH_SHORT).show(); }
-            else if (id == SHEATHE) { Sheath.set(this, a.key, sheathed ? null : 0); redraw(); }
-            else if (id == CUSTOMIZE) customize(a.key);
-            else if (id == SWIPE) SettingsActivity.pickAction(this, repo, home, "Swipe down on " + a.label, this::show, s -> {
+            menuItem(items, "Swipe down: " + (label == null ? "Unavailable" : label), null, () -> SettingsActivity.pickAction(this, repo, home, "Swipe down on " + a.label, this::show, s -> {
                 if (s == null) home.swipes.remove(a.key); else home.swipes.put(a.key, s);
                 home.save();
-            });
-            else if (id == LIMIT) limitMenu(a);
-            else if (id == INFO) repo.appInfo(a, v);
-            else startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.info.getComponentName().getPackageName(), null)));
-            if (id != ADD && id != HIDE && id != SHEATHE && id != LIMIT && id != CUSTOMIZE) {
-                String k = folderKey;
-                showDrawer(false); closeFolder();
-                if (id == REMOVE && k != null && home.folders.containsKey(k)) openFolder(k); // show what is left
-            }
-            return true;
+            }));
+        }
+        menuItem(items, "Customize", null, () -> customize(a.key));
+        boolean sheathed = Sheath.apps(this).has(a.key);
+        menuItem(items, sheathed ? "Unsheathe" : "Sheathe", null, () -> { Sheath.set(this, a.key, sheathed ? null : 0); redraw(); });
+        if (sheathed) menuItem(items, "Daily limit", null, () -> limitMenu(a));
+        menuItem(items, "App info", null, () -> { repo.appInfo(a, v); closeAll(); });
+        if ((a.info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0) menuItem(items, "Uninstall", null, () -> {
+            startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.info.getComponentName().getPackageName(), null)));
+            closeAll();
         });
-        m.setOnDismissListener(x -> menu = null);
+
+        android.widget.ScrollView box = new android.widget.ScrollView(this);
+        box.addView(items);
+        box.setPadding(dp(2), dp(8), dp(2), dp(8)); // rows scroll inside the frame, clear of its corners
+        box.setAccessibilityPaneTitle("Menu for " + a.label);
+        box.measure(View.MeasureSpec.makeMeasureSpec(Math.min(dp(320), getWindow().getDecorView().getWidth() - dp(32)), View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
+        PopupWindow m = new PopupWindow(box, box.getMeasuredWidth(), 0, true);
+        m.setBackgroundDrawable(Hud.frame(this, theme.accent, 0xF20D0E14)); // like Hud.show
+        m.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED); // leaves the keyboard of the app list search open
+        m.setHeight(Math.min(box.getMeasuredHeight(), m.getMaxAvailableHeight(v)));
+        View.OnAttachStateChangeListener gone = new View.OnAttachStateChangeListener() { // a rebuilt grid may hold something else in this cell
+            @Override public void onViewAttachedToWindow(View x) { }
+            @Override public void onViewDetachedFromWindow(View x) { m.dismiss(); }
+        };
+        v.addOnAttachStateChangeListener(gone);
+        m.setOnDismissListener(() -> { v.removeOnAttachStateChangeListener(gone); if (menu == m) menu = null; });
         menu = m; menuOwner = v; menuDrag = dragIt;
-        m.show();
-        slashMenu(v, a.key, false); // PopupMenu does not expose its window, so the blade crosses the pressed icon
+        m.showAsDropDown(v);
+        slashMenu(v, a.key, false);
     }
+
+    /** Adds a row to an app menu; its label wraps. icon may be null. */
+    private void menuItem(LinearLayout items, CharSequence label, Drawable icon, Runnable action) {
+        TextView t = new TextView(this);
+        t.setText(label); t.setTextColor(Color.WHITE); t.setTextSize(16); t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setMinHeight(dp(48)); t.setPadding(dp(18), dp(8), dp(18), dp(8));
+        if (icon != null) { icon.setBounds(0, 0, dp(24), dp(24)); t.setCompoundDrawablesRelative(icon, null, null, null); t.setCompoundDrawablePadding(dp(12)); }
+        android.util.TypedValue ripple = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+        t.setBackgroundResource(ripple.resourceId);
+        t.setOnClickListener(x -> {
+            if (menu == null) return; // another finger already picked an item
+            menu.dismiss(); action.run();
+        });
+        items.addView(t, new LinearLayout.LayoutParams(-1, -2));
+    }
+    private void closeAll() { showDrawer(false); closeFolder(); }
 
     /** Dialog with the app's own name, image, border, glow and slash style; opens again after each change. */
     private void customize(String key) {
