@@ -34,6 +34,7 @@ The cut, loadout and sheathed clips are slowed down.
 - **App list:** recently used apps on top, search at the bottom and an A-Z rail on the side. Apps can be hidden from it.
 - **Quick commands:** type `timer 10`, `12*8` or `wifi` in the search, then tap the result. Timers also take `30s` or `2h`, a calculation is copied, and `wifi`, `internet`, `bluetooth`, `volume`, `nfc`, `airplane`, `location`, `display`, `sound` and `battery` open the system's own controls.
 - **Cut gestures:** four directions, each set to an app, app shortcut, folder or loadout.
+- **Icon swipes:** swipe down on a home screen app to run a second action: an app, app shortcut, folder or loadout.
 - **Loadouts:** switch by hand, with a cut, at a time of day or when charging starts or stops.
 - **Sheathed apps:** with an optional daily time limit.
 - **Custom apps:** name, image, border style, glow color and slash style per app. Each one can be reset.
@@ -85,6 +86,8 @@ The APK also works as an icon theme in Nova Launcher, with the white hairline st
 Long-press an empty spot on the home screen to add a widget, add or remove a page, or open Settings. When the home screen is full, the next app or widget you add gets a new page by itself. To move an icon or widget to another page, drag it to the side of the screen and hold it there. Settings also opens from the gear next to search in the app list, or from the Katana Settings app.
 
 Cut gestures are set in Settings > Cut gestures. A direction that is set also catches page swipes, app list swipes and scrolling in a widget that are slanted that way, so keep those straight.
+
+To give an app a swipe action, long-press it on the home screen or in the dock and tap "Swipe down". Pick "Nothing" to clear it. Each loadout has its own, and removing the app from the home screen clears it.
 
 To hide an app, long-press it in the app list. Settings > Hidden apps brings it back.
 

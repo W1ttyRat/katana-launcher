@@ -193,6 +193,17 @@ adb shell settings put system accelerometer_rotation 1
 - Type `wifi`. Expect a tap to open the system Wi-Fi panel. Try the other words from the README too.
 - Type the name of an app that is also a command, such as `battery`. Expect the app below the command, and Enter to open the app. Enter runs the command only when no app matches.
 
+## 22. Icon swipes
+
+- Long-press a home app, tap "Swipe down: Not set" and pick a folder. Swipe down on the icon. Expect the folder to open and the app not to. Repeat with an app, a shortcut, and an icon in the dock.
+- Tap the icon: expect the app. Long-press and move: expect a drag. Swipe up from it: expect the app list. Swipe sideways from it: expect the page to turn, also when the swipe ends downwards.
+- Swipe down on an icon without an action, a folder or empty space: expect nothing.
+- With a cut set for both downward directions, swipe straight down on the icon. Expect the swipe action; a diagonal still cuts.
+- Set the swipe to a sheathed app. Expect the slash dialog.
+- Delete the folder a swipe opens, then swipe. Expect only a message, and "Swipe down: Unavailable" in the menu.
+- Pick "Nothing": expect "Not set" and no action. Remove an app with an action and add it again: expect "Not set".
+- Force-stop and reopen: expect the actions kept. Export, clear them, import: expect them back. Import a backup from before icon swipes: expect it to work, without swipe actions.
+
 ## Results
 
 One row per run. List only steps that failed or need a note.

@@ -1,4 +1,4 @@
-// Home layout: grid size and pages, one flattened component name, folder key or null per grid cell (page after page) then per dock slot, and placed widgets (home.json), and folders (folders.json).
+// Home layout: grid size and pages, one flattened component name, folder key or null per grid cell (page after page) then per dock slot, placed widgets and swipe actions of apps (home.json), and folders (folders.json).
 package com.local.katana;
 import android.content.Context;
 import android.util.AtomicFile;
@@ -24,6 +24,7 @@ class HomeStore {
     List<int[]> widgets = new ArrayList<>(); // {appWidgetId, cell, width in cells, height in cells}
     String loadout = "main"; // id of the loadout this layout belongs to, see Loadouts
     final Map<String, Folder> folders = new HashMap<>(); // a cell holding a key from here shows that folder
+    final Map<String, String> swipes = new HashMap<>(); // app key to what a swipe down on its home icon does, an action like in Slash.CUTS
     static class Folder { String name = "Folder"; final List<String> apps = new ArrayList<>(); }
     private final AtomicFile file, widgetFile, folderFile;
     HomeStore() { file = widgetFile = folderFile = null; cells = new String[grid + DOCK]; } // empty 5x6, unsaved; for tests
@@ -35,7 +36,7 @@ class HomeStore {
         try {
             String s = read(file);
             if (s.startsWith("[")) a = new JSONArray(s); // older files: bare 5x6 cell list, widgets in widgets.json
-            else { JSONObject o = new JSONObject(s); a = o.getJSONArray("cells"); wa = o.getJSONArray("widgets"); cols = o.getInt("cols"); rows = o.getInt("rows"); pages = o.optInt("pages", 1); loadout = o.optString("loadout", loadout); grid = cols * rows * pages; }
+            else { JSONObject o = new JSONObject(s); a = o.getJSONArray("cells"); wa = o.getJSONArray("widgets"); cols = o.getInt("cols"); rows = o.getInt("rows"); pages = o.optInt("pages", 1); loadout = o.optString("loadout", loadout); grid = cols * rows * pages; readSwipes(o); }
         } catch (Exception ignored) {} // first start or unreadable: empty grid
         cells = new String[grid + DOCK];
         try {
@@ -194,7 +195,7 @@ class HomeStore {
             JSONArray w = ws.getJSONArray(i);
             widgets.add(new int[] { w.getInt(0), w.getInt(1), w.getInt(2), w.getInt(3) });
         }
-        readFolders(fs);
+        readFolders(fs); readSwipes(o);
         grid = cols * rows * pages;
         if (!valid()) throw new JSONException("bad layout");
     }
@@ -204,6 +205,12 @@ class HomeStore {
         if (!save()) return false; // the old layout stays in use, so its copies must still be able to save
         version = ++latest;
         return true;
+    }
+
+    private void readSwipes(JSONObject o) throws JSONException {
+        swipes.clear();
+        JSONObject s = o.optJSONObject("swipes"); // not in older files
+        if (s != null) for (java.util.Iterator<String> i = s.keys(); i.hasNext();) { String k = i.next(); swipes.put(k, s.getString(k)); }
     }
 
     private void readFolders(JSONArray a) throws JSONException {
@@ -230,11 +237,12 @@ class HomeStore {
         for (String s : cells) a.put(s == null ? JSONObject.NULL : s);
         for (int[] x : widgets) w.put(new JSONArray().put(x[0]).put(x[1]).put(x[2]).put(x[3]));
         // one object, so a grid change never leaves cells and widget positions on different grids
-        return new JSONObject().put("cols", cols).put("rows", rows).put("pages", pages).put("loadout", loadout).put("cells", a).put("widgets", w);
+        return new JSONObject().put("cols", cols).put("rows", rows).put("pages", pages).put("loadout", loadout).put("cells", a).put("widgets", w).put("swipes", new JSONObject(swipes));
     }
 
     boolean save() {
         if (stale()) return false; // never write an old layout over a restored one
+        swipes.keySet().removeIf(k -> !has(k)); // an app taken off home loses its action
         FileOutputStream f = null, h = null;
         try { // write both before replacing either, so a full disk leaves the old pair intact
             f = folderFile.startWrite(); f.write(foldersJson().toString().getBytes(StandardCharsets.UTF_8));
