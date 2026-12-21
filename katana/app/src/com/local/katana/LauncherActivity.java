@@ -591,7 +591,7 @@ public class LauncherActivity extends Activity {
         for (String k : home.folders.get(key).apps) {
             AppRepo.App a = repo.byKey.get(k);
             if (a == null) continue; // uninstalled: kept in case it comes back
-            View v = item(); bind(v, a);
+            View v = item(); bind(v, a); wrapLabel(v);
             v.setOnClickListener(x -> launch(a, x, this::closeFolder));
             // dragging out drops the app on home or Remove; the popup closes so the grid gets the drop
             v.setOnLongClickListener(x -> { appMenu(x, a, () -> home.takeOut(key, k), () -> { drag(x, new String[] { key, k }); closeFolder(); }); return true; });
@@ -697,7 +697,7 @@ public class LauncherActivity extends Activity {
 
     /** An app in the app list or its recent row. */
     private View listItem(View v, AppRepo.App a) {
-        bind(v, a);
+        bind(v, a); wrapLabel(v);
         v.setOnClickListener(x -> launch(a, x, () -> showDrawer(false)));
         v.setOnLongClickListener(x -> { appMenu(x, a, null, () -> { drag(x, a.key); showDrawer(false); }); return true; });
         return v;
@@ -1334,6 +1334,14 @@ public class LauncherActivity extends Activity {
         l.addView(t, new LinearLayout.LayoutParams(dp(labelDp), -2));
         return l;
     }
+    /** Two label lines at large font sizes, where rows can grow; home cells can't. Always two, as GridView needs equal heights in a row. */
+    private void wrapLabel(View v) {
+        if (getResources().getConfiguration().fontScale < 1.3f) return;
+        TextView t = (TextView) ((LinearLayout) v).getChildAt(1);
+        t.setSingleLine(false); t.setLines(2); t.setEllipsize(TextUtils.TruncateAt.END); t.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        t.getLayoutParams().width = dp(Math.max(labelDp, (getResources().getConfiguration().screenWidthDp - 56) / Math.max(4, home.cols) - 2)); // the whole column; 56dp for the letter rail or the folder's edges
+    }
+
     private void bind(View v, AppRepo.App a) {
         LinearLayout l = (LinearLayout) v;
         icons.bind(a, (ImageView) l.getChildAt(0));
