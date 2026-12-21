@@ -18,13 +18,16 @@ public class CommandCheck {
         assertEquals("-20", Command.calc("-(2+3)*4"));
         assertEquals("1", Command.calc("5-2-2"));
         assertEquals("0.3", Command.calc("0,1+0.2"));
+        assertEquals("1.125", Command.calc("0,125+1"));
+        assertEquals("3.5", Command.calc("1,25+2,25"));
+        assertEquals("1001.125", Command.calc("1000,125+1"));
         assertEquals("1", Command.calc("1/3*3"));
         assertEquals("100", Command.calc("10*10"));
         assertEquals("0", Command.calc("5-5"));
         assertEquals("1E+20", Command.calc("10000000000*10000000000"));
     }
     @Test public void notCalc() {
-        for (String q : new String[] { "", "12/0", "1/(2-2)", "12*", "*8", "2048", "-5", "1.2.3+1", ".+1", "(1+2", "1+2)", "()", "2(3+1)", "1 2+3", "a+b", "c++",
+        for (String q : new String[] { "", "12/0", "1/(2-2)", "12*", "*8", "2048", "-5", "1.2.3+1", ".+1", "(1+2", "1+2)", "()", "2(3+1)", "1 2+3", "1,000+5", "5+12,000", "1,000,000+1", "a+b", "c++",
                 "1+" + "(".repeat(5000) }) assertNull(q, Command.calc(q));
     }
     @Test public void page() {

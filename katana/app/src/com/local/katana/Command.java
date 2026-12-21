@@ -9,6 +9,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 class Command {
     private static final Pattern TIMER = Pattern.compile("timer (\\d{1,5}) ?(s|sec|m|min|h)?");
+    private static final Pattern THOUSANDS = Pattern.compile("(?<![\\d.,])[1-9]\\d{0,2},\\d{3}(?!\\d)"); // "1,000" may mean 1000 or 1.000, so it gets no result
 
     final String label, copy; // copy: calculator result for the clipboard, else null
     final Intent open; // null for the calculator
@@ -57,6 +58,7 @@ class Command {
 
     /** Result of a sum with + - * / and brackets, or null if it is not one, is unfinished or divides by zero. */
     static String calc(String q) {
+        if (THOUSANDS.matcher(q).find()) return null;
         q = q.replace('×', '*').replace('÷', '/').replace('−', '-').replace(',', '.');
         // the length limit keeps nested brackets from overflowing the stack; a plain number may be an app name, like 2048
         if (q.length() > 100 || !q.matches("[\\d.+\\-*/() ]+") || q.matches(".*[\\d.] +[\\d.].*") || !q.matches(".*[\\d.)] *[-+*/].*")) return null;
