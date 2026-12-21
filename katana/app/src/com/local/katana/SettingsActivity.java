@@ -73,7 +73,8 @@ public class SettingsActivity extends Activity {
         // target SDK 35 draws edge to edge, so keep content clear of the status and navigation bars
         sv.setOnApplyWindowInsetsListener((v, in) -> {
             android.graphics.Insets s = in.getInsets(WindowInsets.Type.systemBars());
-            list.setPadding(dp(16) + s.left, s.top + dp(48), dp(16) + s.right, s.bottom + dp(32));
+            sv.setPadding(0, s.top, 0, 0); // rows are cut off below the status bar instead of scrolling under it
+            list.setPadding(dp(16) + s.left, dp(48), dp(16) + s.right, s.bottom + dp(32));
             return in;
         });
         setContentView(sv);
