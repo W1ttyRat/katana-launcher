@@ -963,10 +963,7 @@ public class LauncherActivity extends Activity {
         show(Hud.dialog(this).setItems(names, (d, w) -> items.get(names[w]).run()));
     }
 
-    private void pickWallpaper() {
-        try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")); }
-        catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, "No app to pick a wallpaper with", Toast.LENGTH_SHORT).show(); }
-    }
+    private void pickWallpaper() { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")); }
 
     private void addPage() {
         if (home.pages == HomeStore.MAX_PAGES) { Toast.makeText(this, "No more than " + HomeStore.MAX_PAGES + " pages", Toast.LENGTH_SHORT).show(); return; }
