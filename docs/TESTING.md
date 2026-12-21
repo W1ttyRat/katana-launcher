@@ -33,8 +33,9 @@ adb reboot
 
 ## 4. Widgets
 
-- Long-press empty home space, tap "Add widget". Expect each row to show its app's icon, widget name and size, without the app name.
-- Type an app or widget name in the search field above the list. Expect only matches to stay, and a tap to add the right one.
+- Long-press empty home space, tap "Add widget". Expect the widgets under a heading per app, Katana's first, each with a preview (the app icon if it has none), name, size and description. Same-named ones differ in size, description or a class name.
+- Fling through the list. Expect it to stay smooth while previews fill in.
+- Type an app or widget name in the search field above the list. Expect only matches and their headings to stay, "No widgets found" for no match, and a tap to add the right one.
 - Swipe up and tap the gear next to search. Expect Katana Settings to open.
 - Add "Neon clock". Expect it placed and showing time and temperature.
 - Add "Neon analog clock". Expect moving hands.
@@ -141,6 +142,7 @@ adb shell settings put system accelerometer_rotation 1
 
 - With nothing set, swipe between pages, swipe up for the app list, and draw diagonals. Expect all of them to act as before: a fast steep diagonal up still opens the app list.
 - Settings > Cut gestures: set an app, an app shortcut and a folder on three directions. Draw each cut. Expect the blade to follow the finger and the action to run on release.
+- Open the picker of a set direction again. Expect it at the current choice, marked "Current", with icons, a search field, and package names under apps with the same name. A set shortcut marks its app and is checked in the second list.
 - Draw a cut but bend it back before lifting. Expect no action. Start one on an icon and on a widget: expect no tap.
 - With all four set, repeat the page swipes, the app list swipe, and dragging an icon and a widget diagonally. Expect them to work as before.
 - Start a page swipe flat and curve it diagonally before lifting, then do the same with an app list swipe. Expect the page to turn and the list to open, and no cut.
