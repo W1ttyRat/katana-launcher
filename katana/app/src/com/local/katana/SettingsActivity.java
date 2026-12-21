@@ -1,4 +1,4 @@
-// Launcher settings: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, loadouts, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, reactive glow toggles, blade slash toggles, speed and style, and what a cut across the home screen does. Opened from the home long-press menu.
+// Launcher settings, a main page with one page per topic: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, loadouts, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, reactive glow toggles, blade slash toggles, speed and style, and what a cut across the home screen does. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -44,6 +44,10 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 import org.json.JSONObject;
 public class SettingsActivity extends Activity {
+    private static final int MAIN = 0, THEME = 1, HOME = 2, SLASH = 3, REACTIVE = 4, CUTS = 5, LOADOUTS = 6, ACCESS = 7;
+    private static final String[] PAGES = { "Settings", "Theme", "Home screen", "Blade slash", "Reactive glow", "Cut gestures", "Loadouts and backup", "System access" };
+    private int page;
+    private ScrollView scroll;
     private LinearLayout list;
     private AppRepo repo;
 
@@ -58,11 +62,12 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (b != null) page = b.getInt("page");
         getWindow().setNavigationBarColor(BG);
         repo = new AppRepo(this, this::render);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        ScrollView sv = new ScrollView(this);
+        ScrollView sv = scroll = new ScrollView(this);
         sv.setBackgroundColor(BG);
         sv.addView(list);
         // target SDK 35 draws edge to edge, so keep content clear of the status and navigation bars
@@ -81,18 +86,73 @@ public class SettingsActivity extends Activity {
     private void render() {
         theme = Theme.load(this);
         list.removeAllViews();
-        TextView h = text("Settings", 34, TEXT);
-        h.setPadding(dp(8), 0, 0, dp(32));
-        list.addView(h);
+        header();
+        SharedPreferences hp = getSharedPreferences("home", 0);
+        switch (page) {
+            case THEME: theme(hp); break;
+            case HOME: home(hp); break;
+            case SLASH: slash(hp); break;
+            case REACTIVE: reactive(hp); break;
+            case CUTS: cuts(hp); break;
+            case LOADOUTS: loadouts(); break;
+            case ACCESS: access(); break;
+            default: main();
+        }
+    }
 
-        boolean coarse = granted(Manifest.permission.ACCESS_COARSE_LOCATION), bg = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+    /** Page title; on a page below the main one, tapping it goes back. */
+    private void header() {
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setMinimumHeight(dp(48));
+        if (page != MAIN) {
+            ImageView back = chevron();
+            back.setRotation(180); back.setColorFilter(theme.accent);
+            h.addView(back);
+            h.setOnClickListener(v -> open(MAIN));
+            h.setContentDescription(PAGES[page] + ", back to Settings");
+        }
+        TextView t = text(PAGES[page], page == MAIN ? 34 : 26, TEXT);
+        t.setPadding(dp(8), 0, 0, 0);
+        h.addView(t);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(24);
+        list.addView(h, lp);
+    }
+
+    private void open(int p) { page = p; render(); scroll.scrollTo(0, 0); }
+    @Override public void onBackPressed() { if (page == MAIN) super.onBackPressed(); else open(MAIN); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("page", page); }
+
+    private void main() {
+        int off = 0;
+        for (boolean ok : new boolean[] { located(), isHome(), exempt() }) if (!ok) off++;
+        section(null,
+                link(R.drawable.ic_palette, THEME, "Colors, glass and corners"),
+                link(R.drawable.ic_home, HOME, "Icons, grid, hidden apps"));
+        section(null,
+                link(R.drawable.ic_slash, SLASH, "When it plays, speed and style"),
+                link(R.drawable.ic_glow, REACTIVE, "Battery, weather, time"),
+                link(R.drawable.ic_gesture, CUTS, "Actions for drawn cuts"));
+        section(null,
+                link(R.drawable.ic_layers, LOADOUTS, "Switch, export, import"),
+                row(R.drawable.ic_settings, PAGES[ACCESS], off == 0 ? "Home app, location, battery and dots" : off == 1 ? "1 needs attention" : off + " need attention", off == 0, chevron(), () -> open(ACCESS)));
+    }
+    private View link(int icon, int to, String summary) { return row(icon, PAGES[to], summary, true, chevron(), () -> open(to)); }
+
+    private boolean located() { return granted(Manifest.permission.ACCESS_COARSE_LOCATION) && granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION); }
+    private boolean isHome() { return getSystemService(RoleManager.class).isRoleHeld(RoleManager.ROLE_HOME); }
+    private boolean exempt() { return getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()); }
+
+    private void access() {
+        boolean coarse = granted(Manifest.permission.ACCESS_COARSE_LOCATION), bg = located();
         RoleManager rm = getSystemService(RoleManager.class);
-        boolean home = rm.isRoleHeld(RoleManager.ROLE_HOME);
-        boolean exempt = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+        boolean home = isHome();
+        boolean exempt = exempt();
         ComponentName dots = new ComponentName(this, Dots.class);
         boolean dotsOn = getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(dots);
-        section("System",
-                row(R.drawable.ic_location, "Location", !coarse ? "Off, the temperature can't update" : bg ? "Allowed all the time" : "Only while using, allow all the time", coarse && bg, chevron(), this::location),
+        section(null,
+                row(R.drawable.ic_location, "Location", !coarse ? "Off, the temperature can't update" : bg ? "Allowed all the time" : "Only while using, allow all the time", bg, chevron(), this::location),
                 row(R.drawable.ic_home, "Default home app", home ? "Katana" : "Katana is not the home app", home, chevron(), () -> {
                     if (!home && rm.isRoleAvailable(RoleManager.ROLE_HOME)) startActivity(rm.createRequestRoleIntent(RoleManager.ROLE_HOME));
                     else startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
@@ -103,87 +163,105 @@ public class SettingsActivity extends Activity {
                 }),
                 row(R.drawable.ic_settings, "Notification dots", dotsOn ? "On" : "Off, allow notification access to show them", true, chevron(), () ->
                         startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, dots.flattenToString()))));
+    }
 
-        SharedPreferences hp = getSharedPreferences("home", 0), wp = getSharedPreferences("w", 0);
-        int unit = wp.getInt(HudWidget.UNIT, 0);
-        int rim = hp.getInt("rim", 0);
+    private void theme(SharedPreferences hp) {
         boolean wall = hp.getBoolean(Theme.WALLPAPER, false);
-        section("Appearance",
+        section("Colors",
                 colorRow(hp, Theme.ACCENT, "Accent color", Theme.VIOLET, theme.accent, wall),
                 colorRow(hp, Theme.GLOW, "Glow color", Theme.PINK, theme.glow, wall),
-                toggle(hp, Theme.WALLPAPER, wall, "Colors from wallpaper", "Take accent and glow from the wallpaper"),
+                toggle(hp, Theme.WALLPAPER, wall, "Colors from wallpaper", "Take accent and glow from the wallpaper"));
+        section("Surfaces",
                 choiceRow(hp, Theme.GLASS, "Glass opacity", Theme.GLASSES),
                 choiceRow(hp, Theme.CORNERS, "Corner shape", Theme.SHAPES),
-                row(R.drawable.ic_palette, "Reset theme", "Default colors, glass and corners", true, chevron(), () -> Hud.show(Hud.dialog(this)
+                toggle(hp, Hud.SCANLINES, hp.getBoolean(Hud.SCANLINES, false), "Scanlines", "Faint lines over the home screen"));
+        section(null,
+                row(0, "Reset theme", "Default colors, glass and corners", true, chevron(), () -> Hud.show(Hud.dialog(this)
                         .setMessage("Go back to the default colors, glass and corners?")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Reset", (d, w) -> {
                             hp.edit().remove(Theme.ACCENT).remove(Theme.GLOW).remove(Theme.WALLPAPER).remove(Theme.GLASS).remove(Theme.CORNERS).apply();
                             render();
-                        }))),
-                row(R.drawable.ic_palette, "Icon border", IconRenderer.STYLES[rim], true, swatch(IconRenderer.swatch(rim, theme)), () -> Hud.show(Hud.dialog(this)
+                        }))));
+    }
+
+    private void home(SharedPreferences hp) {
+        SharedPreferences wp = getSharedPreferences("w", 0);
+        int unit = wp.getInt(HudWidget.UNIT, 0), rim = hp.getInt("rim", 0);
+        section("Icons",
+                row(0, "Icon border", IconRenderer.STYLES[rim], true, swatch(IconRenderer.swatch(rim, theme)), () -> Hud.show(Hud.dialog(this)
                         .setTitle("Icon border")
                         .setSingleChoiceItems(IconRenderer.STYLES, rim, (d, w) -> { hp.edit().putInt("rim", w).apply(); d.dismiss(); render(); }) // launcher applies it on resume
                         )),
-                row(R.drawable.ic_palette, "Icon size", sizeName(hp.getInt(ICON, 56)), true, chevron(), () -> {
+                row(0, "Icon size", sizeName(hp.getInt(ICON, 56)), true, chevron(), () -> {
                     int at = 1;
                     for (int i = 0; i < SIZES.length; i++) if (SIZES[i] == hp.getInt(ICON, 56)) at = i;
                     Hud.show(Hud.dialog(this).setTitle("Icon size")
                             .setSingleChoiceItems(SIZE_NAMES, at, (d, w) -> { hp.edit().putInt(ICON, SIZES[w]).apply(); d.dismiss(); render(); }));
-                }),
-                gridRow(hp, true), gridRow(hp, false),
-                row(R.drawable.ic_palette, "Temperature unit", HudWidget.UNITS[unit], true, chevron(), () -> Hud.show(Hud.dialog(this)
+                }));
+        section("Grid", gridRow(hp, true), gridRow(hp, false));
+        section("Widgets",
+                row(0, "Temperature unit", HudWidget.UNITS[unit], true, chevron(), () -> Hud.show(Hud.dialog(this)
                         .setTitle("Temperature unit")
                         .setSingleChoiceItems(HudWidget.UNITS, unit, (d, w) -> {
                             wp.edit().putInt(HudWidget.UNIT, w).apply();
                             ClockWidget.update(this); HudWidget.update(this, HudWidget.WEATHER);
                             d.dismiss(); render();
-                        }))),
-                toggle(hp, Hud.SCANLINES, hp.getBoolean(Hud.SCANLINES, false), "Scanlines", "Faint lines over the home screen"));
-
+                        }))));
         Map<String, String> hidden = hiddenApps();
         section("App list",
-                row(R.drawable.ic_settings, "Hidden apps", hidden.isEmpty() ? "None" : String.join(", ", hidden.values()), true, chevron(), () -> {
+                row(0, "Hidden apps", hidden.isEmpty() ? "None" : String.join(", ", hidden.values()), true, chevron(), () -> {
                     if (hidden.isEmpty()) { toast("Long-press an app in the app list to hide it"); return; }
                     String[] keys = hidden.keySet().toArray(new String[0]);
                     Hud.show(Hud.dialog(this).setTitle("Tap an app to show it again")
                             .setItems(hidden.values().toArray(new String[0]), (d, w) -> { AppRepo.hide(this, keys[w], false); render(); }));
                 }));
+        TextView note = text("To use Katana icons in Nova, open Nova Settings > Look & feel > Icon style > Icon theme and pick Katana Theme.", 13, SUB);
+        note.setPadding(dp(8), dp(24), dp(8), 0); note.setAlpha(0.7f);
+        list.addView(note);
+    }
+
+    private void loadouts() {
         HomeStore store = new HomeStore(this);
         List<View> loadouts = new ArrayList<>();
         for (JSONObject l : Loadouts.list(this, store.loadout)) loadouts.add(loadoutRow(store.loadout, l));
-        loadouts.add(row(R.drawable.ic_home, "New loadout", "Copy the current home screen, colors and icon border", true, chevron(), () ->
+        loadouts.add(row(0, "New loadout", "Copy the current home screen, colors and icon border", true, chevron(), () ->
                 askName("New loadout", "", n -> done(Loadouts.create(this, n)))));
         section("Loadouts", loadouts.toArray(new View[0]));
         section("Backup",
-                row(R.drawable.ic_home, "Export layout", "Home screen, folders, settings and loadouts to a file", true, chevron(), () ->
+                row(0, "Export layout", "Home screen, folders, settings and loadouts to a file", true, chevron(), () ->
                         pickFile(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE, "katana-backup.json"), REQ_EXPORT)),
-                row(R.drawable.ic_home, "Import layout", "Replace them with an exported file", true, chevron(), () -> Hud.show(Hud.dialog(this)
+                row(0, "Import layout", "Replace them with an exported file", true, chevron(), () -> Hud.show(Hud.dialog(this)
                         .setTitle("Import layout")
                         .setMessage("This replaces the current home screen, folders, settings and loadouts. Widgets that are not placed now have to be added again.")
                         .setNegativeButton("Cancel", null)
                         // any type: some file apps don't label .json files as JSON, and the content is checked anyway
                         .setPositiveButton("Choose file", (d, w) -> pickFile(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), REQ_IMPORT)))));
+    }
 
-        section("Reactive glow",
+    private void reactive(SharedPreferences hp) {
+        section(null,
                 toggle(hp, Reactive.LOW, hp.getBoolean(Reactive.LOW, false), "Low battery", "Red edges until you charge"),
                 toggle(hp, Reactive.CHARGE, hp.getBoolean(Reactive.CHARGE, false), "Charging", "Edges pulse in the glow color, still in power saving"),
                 toggle(hp, Reactive.WEATHER, hp.getBoolean(Reactive.WEATHER, false), "Weather", "Rain, snow, fog and storms; needs the location"),
                 toggle(hp, Reactive.TIME, hp.getBoolean(Reactive.TIME, false), "Time of day", "Morning, evening and night"));
+    }
 
+    private void slash(SharedPreferences hp) {
         int speed = 0;
         for (int i = 0; i < Slash.MS.length; i++) if (Slash.MS[i] == Slash.ms(this)) speed = i;
         int sel = speed, sc = hp.getInt(Slash.COLOR, 0);
-        section("Blade slash",
+        section("Play when",
                 toggle(hp, Slash.LIST, Slash.enabled(hp, Slash.LIST), "Opening the app list", "Cut wipes the list in"),
                 toggle(hp, Slash.LAUNCH, Slash.enabled(hp, Slash.LAUNCH), "Launching an app", "Adds about 150 ms before the app opens"),
                 toggle(hp, Slash.HOME, Slash.enabled(hp, Slash.HOME), "Returning home", "Home wipes in after unlock or leaving an app"),
-                toggle(hp, Slash.MENU, Slash.enabled(hp, Slash.MENU), "Dialogs and menus", "Long-press and widget menus"),
-                row(R.drawable.ic_palette, "Speed", Slash.SPEEDS[sel], true, chevron(), () -> Hud.show(Hud.dialog(this)
+                toggle(hp, Slash.MENU, Slash.enabled(hp, Slash.MENU), "Dialogs and menus", "Long-press and widget menus"));
+        section("Style",
+                row(0, "Speed", Slash.SPEEDS[sel], true, chevron(), () -> Hud.show(Hud.dialog(this)
                         .setTitle("Slash speed")
                         .setSingleChoiceItems(Slash.SPEEDS, sel, (d, w) -> { hp.edit().putInt(Slash.SPEED, Slash.MS[w]).apply(); d.dismiss(); render(); })
                         )),
-                row(R.drawable.ic_palette, "Color", sc == 0 ? "Same as the theme" : Hud.colorName(sc), true, swatch(sc == 0 ? theme.glow : Theme.readable(sc)), () -> Hud.show(
+                row(0, "Color", sc == 0 ? "Same as the theme" : Hud.colorName(sc), true, swatch(sc == 0 ? theme.glow : Theme.readable(sc)), () -> Hud.show(
                         Hud.pickColor(this, "Slash color", "Hex color, like #8F86FF. Dark colors are lightened to stay visible.", sc == 0 ? null : sc, Hud::show, v -> { hp.edit().putInt(Slash.COLOR, v).apply(); render(); })
                                 .setNeutralButton("Same as the theme", (d, w) -> { hp.edit().remove(Slash.COLOR).apply(); render(); }))),
                 choiceRow(hp, Slash.ANGLE, "Angle", Slash.ANGLES),
@@ -191,23 +269,22 @@ public class SettingsActivity extends Activity {
                 toggle(hp, Slash.HAPTICS, hp.getBoolean(Slash.HAPTICS, false), "Haptics",
                         Settings.System.getInt(getContentResolver(), Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0 ? "No effect while touch feedback is off in the system settings" : "A short vibration when the cut lands"),
                 toggle(hp, Slash.SOUND, hp.getBoolean(Slash.SOUND, false), "Sound", "A swish, never in silent or vibrate mode"),
-                row(R.drawable.ic_palette, "Preview", "Play the slash here", true, chevron(), () -> Slash.play(findViewById(android.R.id.content), null, Slash.ms(this), true, null)));
+                row(0, "Preview", "Play the slash here", true, chevron(), () -> Slash.play(findViewById(android.R.id.content), null, Slash.ms(this), true, null)));
         if (getSystemService(PowerManager.class).isPowerSaveMode()) {
             TextView off = text("Slashes are paused while power saving is on.", 13, theme.glow);
             off.setPadding(dp(8), 0, dp(8), dp(16));
             list.addView(off);
         }
+    }
 
+    private void cuts(SharedPreferences hp) {
+        HomeStore store = new HomeStore(this);
         View[] cuts = new View[Slash.CUTS.length];
         for (int i = 0; i < cuts.length; i++) cuts[i] = cutRow(hp, store, i);
-        section("Cut gestures", cuts);
+        section(null, cuts);
         TextView hint = text("Draw a quick diagonal cut across the home screen to run its action.", 13, SUB);
         hint.setPadding(dp(8), 0, dp(8), 0);
         list.addView(hint);
-
-        TextView note = text("To use Katana icons in Nova, open Nova Settings > Look & feel > Icon style > Icon theme and pick Katana Theme.", 13, SUB);
-        note.setPadding(dp(8), dp(24), dp(8), 0); note.setAlpha(0.7f);
-        list.addView(note);
     }
 
     /** A loadout; tapping it switches, renames, deletes, or sets when the launcher switches to it by itself. */
@@ -220,7 +297,7 @@ public class SettingsActivity extends Activity {
         if (timed) info.add("Daily at " + time);
         if (plug) info.add("When charging starts");
         if (unplug) info.add("When charging stops");
-        return row(R.drawable.ic_home, name, info.isEmpty() ? "Switch by hand or with a cut gesture" : String.join(", ", info), true, chevron(), () -> {
+        return row(0, name, info.isEmpty() ? "Switch by hand or with a cut gesture" : String.join(", ", info), true, chevron(), () -> {
             List<String> items = new ArrayList<>(Arrays.asList("Rename", timed ? "Stop switching at " + time : "Switch daily at a time",
                     plug ? "Stop switching when charging starts" : "Switch when charging starts", unplug ? "Stop switching when charging stops" : "Switch when charging stops"));
             if (!on) { items.add("Switch now"); items.add("Delete"); }
@@ -245,7 +322,7 @@ public class SettingsActivity extends Activity {
     /** What a cut in direction i does. */
     private View cutRow(SharedPreferences hp, HomeStore store, int i) {
         String key = Slash.CUTS[i], now = hp.getString(key, null), label = now == null ? "Not set" : actionLabel(this, repo, store, now);
-        return row(R.drawable.ic_palette, Slash.CUT_NAMES[i], label == null ? "Unavailable, tap to set again" : label, label != null, chevron(), () ->
+        return row(0, Slash.CUT_NAMES[i], label == null ? "Unavailable, tap to set again" : label, label != null, chevron(), () ->
                 pickAction(this, repo, store, "Cut " + Slash.CUT_NAMES[i].toLowerCase(Locale.ROOT), Hud::show, action -> { hp.edit().putString(key, action).apply(); render(); })); // null clears it
     }
     /** Picks what a cut or a swipe on an icon does: nothing (null), or an app, one of its shortcuts, a folder, or a loadout. */
@@ -317,11 +394,13 @@ public class SettingsActivity extends Activity {
     }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
-    /** Header plus rows in one group: outer corners round, inner corners tight, small gaps between rows. */
+    /** Header, if any, plus rows in one group: outer corners round, inner corners tight, small gaps between rows. */
     private void section(String header, View... rows) {
-        TextView h = text(header, 14, theme.accent);
-        h.setPadding(dp(8), dp(8), 0, dp(10));
-        list.addView(h);
+        if (header != null) {
+            TextView h = text(header, 14, theme.accent);
+            h.setPadding(dp(8), dp(8), 0, dp(10));
+            list.addView(h);
+        }
         float big = dp(24), small = dp(6);
         for (int i = 0; i < rows.length; i++) {
             float top = i == 0 ? big : small, bot = i == rows.length - 1 ? big : small;
@@ -334,21 +413,23 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** Icon in a tinted circle, title and summary, trailing view. A summary that needs action shows in the glow color. */
+    /** Icon in a tinted circle (0 for none), title and summary, trailing view. A summary that needs action shows in the glow color. */
     private View row(int icon, String title, String summary, boolean ok, View trailing, Runnable tap) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(16), dp(16), dp(20), dp(16));
-        r.setMinimumHeight(dp(72));
-        ImageView iv = new ImageView(this);
-        iv.setImageResource(icon); iv.setColorFilter(theme.accent); iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        iv.setPadding(dp(8), dp(8), dp(8), dp(8));
-        GradientDrawable c = new GradientDrawable(); c.setShape(GradientDrawable.OVAL); c.setColor(Theme.alpha(theme.accent, 0x26));
-        iv.setBackground(c);
-        r.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        r.setPadding(dp(16), dp(12), dp(20), dp(12));
+        r.setMinimumHeight(dp(64));
+        if (icon != 0) {
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(icon); iv.setColorFilter(theme.accent); iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            iv.setPadding(dp(8), dp(8), dp(8), dp(8));
+            GradientDrawable c = new GradientDrawable(); c.setShape(GradientDrawable.OVAL); c.setColor(Theme.alpha(theme.accent, 0x26));
+            iv.setBackground(c);
+            r.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        }
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
-        t.setPadding(dp(16), 0, dp(12), 0);
+        t.setPadding(icon == 0 ? dp(4) : dp(16), 0, dp(12), 0);
         t.addView(text(title, 17, TEXT));
         TextView s = text(summary, 14, ok ? SUB : theme.glow);
         s.setPadding(0, dp(2), 0, 0);
@@ -377,14 +458,14 @@ public class SettingsActivity extends Activity {
     /** Row that picks one of names, saved as its index. */
     private View choiceRow(SharedPreferences hp, String key, String title, String[] names) {
         int at = hp.getInt(key, 0);
-        return row(R.drawable.ic_palette, title, names[at], true, chevron(), () -> Hud.show(Hud.dialog(this).setTitle(title)
+        return row(0, title, names[at], true, chevron(), () -> Hud.show(Hud.dialog(this).setTitle(title)
                 .setSingleChoiceItems(names, at, (d, w) -> { hp.edit().putInt(key, w).apply(); d.dismiss(); render(); })));
     }
 
     /** Theme color row: a preset or any hex color. Picking one turns wallpaper colors off. */
     private View colorRow(SharedPreferences hp, String key, String title, int def, int shown, boolean wall) {
         int c = hp.getInt(key, def);
-        return row(R.drawable.ic_palette, title, wall ? "From the wallpaper" : Hud.colorName(c), true, swatch(shown), () -> Hud.show(Hud.pickColor(this, title,
+        return row(0, title, wall ? "From the wallpaper" : Hud.colorName(c), true, swatch(shown), () -> Hud.show(Hud.pickColor(this, title,
                 "Hex color, like #8F86FF. Dark colors are lightened to stay readable.", wall ? null : c, Hud::show, v -> pick(hp, key, v))));
     }
     private void pick(SharedPreferences hp, String key, int color) { hp.edit().putInt(key, color).remove(Theme.WALLPAPER).apply(); render(); }
@@ -394,7 +475,7 @@ public class SettingsActivity extends Activity {
         HomeStore h = new HomeStore(this);
         int nc = hp.getInt(COLS, h.cols), nr = hp.getInt(ROWS, h.rows), now = cols ? nc : nr;
         String title = cols ? "Grid columns" : "Grid rows";
-        return row(R.drawable.ic_palette, title, String.valueOf(now), true, chevron(), () -> Hud.show(Hud.dialog(this).setTitle(title)
+        return row(0, title, String.valueOf(now), true, chevron(), () -> Hud.show(Hud.dialog(this).setTitle(title)
                 .setSingleChoiceItems(COUNTS, now - 3, (d, w) -> {
                     d.dismiss();
                     int n = w + 3;
@@ -410,7 +491,7 @@ public class SettingsActivity extends Activity {
     private View toggle(SharedPreferences hp, String key, boolean on, String title, String summary) {
         android.widget.Switch s = new android.widget.Switch(this);
         s.setChecked(on); s.setClickable(false); s.setFocusable(false); // the whole row toggles
-        View r = row(R.drawable.ic_palette, title, summary, true, s, () -> { hp.edit().putBoolean(key, !on).apply(); render(); });
+        View r = row(0, title, summary, true, s, () -> { hp.edit().putBoolean(key, !on).apply(); render(); });
         r.setContentDescription(title + ", " + (on ? "on" : "off"));
         return r;
     }

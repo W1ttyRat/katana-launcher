@@ -59,7 +59,7 @@ The cut, loadout and sheathed clips are slowed down.
 | HUD next alarm | 2x1 | Next alarm or calendar event, whichever is sooner (events need calendar access) |
 | HUD custom | 3x2 | Fields you add, remove and reorder under Style > Fields: time, date, battery, RAM, storage, steps, network speed, weather, next alarm |
 
-All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Tapping one opens the matching app: alarms for the time, the calendar for the date, the battery page, or your weather app. Fields of a custom widget each open their own. Settings > Appearance > Temperature unit picks °, °C or °F. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access. Steps are counted from when you add the field and need physical activity access; RAM, steps and network speed update every 3 seconds while the home screen is visible.
+All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Tapping one opens the matching app: alarms for the time, the calendar for the date, the battery page, or your weather app. Fields of a custom widget each open their own. Settings > Home screen > Temperature unit picks °, °C or °F. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access. Steps are counted from when you add the field and need physical activity access; RAM, steps and network speed update every 3 seconds while the home screen is visible.
 
 <p align="center">
   <img src="docs/images/widget-picker.jpg" width="32%" alt="Widget picker with a search field and the app icon next to each widget">
@@ -89,11 +89,11 @@ Cut gestures are set in Settings > Cut gestures. A direction that is set also ca
 
 To give an app a swipe action, long-press it on the home screen or in the dock and tap "Swipe down". Pick "Nothing" to clear it. Each loadout has its own, and removing the app from the home screen clears it.
 
-To hide an app, long-press it in the app list. Settings > Hidden apps brings it back.
+To hide an app, long-press it in the app list. Settings > Home screen > Hidden apps brings it back.
 
 To sheathe an app, long-press it anywhere and tap Sheathe. "Daily limit" in the same menu needs usage access; once the time is used up, Katana does not open the app until midnight. It does not close an app that is already open, and notifications and other apps can still open it.
 
-Settings > Notification dots opens the notification access page. If Android calls it a restricted setting because the APK was downloaded, open App info for Katana, tap the menu and allow restricted settings first.
+Settings > System access > Notification dots opens the notification access page. If Android calls it a restricted setting because the APK was downloaded, open App info for Katana, tap the menu and allow restricted settings first.
 
 Importing a backup replaces the current layout. Widgets come back only if they are still on the home screen or in a loadout, so on a new phone they have to be added again.
 
@@ -113,7 +113,7 @@ The cut that plays when you return home, caught halfway.
   <img src="docs/images/theme-red.jpg" width="32%" alt="Home screen with a red accent, orange glow and icon borders in each app's color">
 </p>
 
-Accent, glow, corners and icon borders can all be changed in Settings > Appearance. The table lists the default colors, see [Theme and palette](docs/THEME.md).
+Accent, glow and corners can be changed in Settings > Theme, icon borders in Settings > Home screen. The table lists the default colors, see [Theme and palette](docs/THEME.md).
 
 | Background | Surface | Lavender | Violet glow | Hot pink | Eye red |
 |---|---|---|---|---|---|
