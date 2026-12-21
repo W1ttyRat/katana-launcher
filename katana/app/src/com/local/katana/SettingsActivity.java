@@ -1,4 +1,4 @@
-// Launcher settings, a main page with one page per topic: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, loadouts, layout backup, theme colors, glass and corners, icon border and size, home grid size, scanlines, reactive glow toggles, blade slash toggles, speed and style, and what a cut across the home screen does. Opened from the home long-press menu.
+// Launcher settings, a main page with one page per topic: location and unit for the temperature, default home app, battery exemption, notification dots, hidden apps, loadouts, layout backup, theme colors, glass, corners and font, icon border and size, home grid size, scanlines, reactive glow toggles, blade slash toggles, speed and style, and what a cut across the home screen does. Opened from the home long-press menu.
 package com.local.katana;
 import android.Manifest;
 import android.app.Activity;
@@ -55,7 +55,7 @@ public class SettingsActivity extends Activity {
     static final String ICON = "icon", COLS = "cols", ROWS = "rows"; // icon size in dp; requested grid, applied and cleared by the launcher
     static final int[] SIZES = { 48, 56, 64, 72 };
     private static final String[] SIZE_NAMES = { "Small", "Medium", "Large", "Extra large" };
-    private static final int REQ_EXPORT = 1, REQ_IMPORT = 2, MAX_BACKUP = 16 << 20; // bytes; a few KB, and up to about 90 KB for every custom app image
+    private static final int REQ_EXPORT = 1, REQ_IMPORT = 2, REQ_FONT = 3, MAX_BACKUP = 16 << 20; // bytes; a few KB, and up to about 90 KB for every custom app image
     private static final String[] COUNTS = { "3", "4", "5", "6", "7", "8" }; // grid columns or rows
 
     private static final int BG =0xFF0D0E14, CARD = 0xFF181922, TEXT = 0xFFECEBF5, SUB = 0xFFA7A5C4;
@@ -79,6 +79,7 @@ public class SettingsActivity extends Activity {
             return in;
         });
         setContentView(sv);
+        Fonts.watch(getWindow().getDecorView());
         if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) onCoarse();
     }
 
@@ -130,7 +131,7 @@ public class SettingsActivity extends Activity {
         int off = 0;
         for (boolean ok : new boolean[] { located(), isHome(), exempt() }) if (!ok) off++;
         section(null,
-                link(R.drawable.ic_palette, THEME, "Colors, glass and corners"),
+                link(R.drawable.ic_palette, THEME, "Colors, glass, corners and font"),
                 link(R.drawable.ic_home, HOME, "Icons, grid, hidden apps"));
         section(null,
                 link(R.drawable.ic_slash, SLASH, "When it plays, speed and style"),
@@ -179,13 +180,20 @@ public class SettingsActivity extends Activity {
                 choiceRow(hp, Theme.GLASS, "Glass opacity", Theme.GLASSES),
                 choiceRow(hp, Theme.CORNERS, "Corner shape", Theme.SHAPES),
                 toggle(hp, Hud.SCANLINES, hp.getBoolean(Hud.SCANLINES, false), "Scanlines", "Faint lines over the home screen"));
+        int font = Fonts.picked(this);
+        section("Text",
+                row(0, "Font", Fonts.NAMES[font], true, chevron(), () -> Hud.show(Hud.dialog(this).setTitle("Font")
+                        .setSingleChoiceItems(Fonts.hasImported(this) ? Fonts.NAMES : Arrays.copyOf(Fonts.NAMES, Fonts.IMPORTED), font, (d, w) -> { hp.edit().putInt(Fonts.FONT, w).apply(); d.dismiss(); recreate(); })
+                        .setNegativeButton("Cancel", null)
+                        // any type: file apps label fonts in many ways, and the content is checked anyway
+                        .setPositiveButton("Import file", (d, w) -> pickFile(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), REQ_FONT)))));
         section(null,
-                row(0, "Reset theme", "Default colors, glass and corners", true, chevron(), () -> Hud.show(Hud.dialog(this)
-                        .setMessage("Go back to the default colors, glass and corners?")
+                row(0, "Reset theme", "Default colors, glass, corners and font", true, chevron(), () -> Hud.show(Hud.dialog(this)
+                        .setMessage("Go back to the default colors, glass, corners and font?")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Reset", (d, w) -> {
-                            ownColors(hp.edit()).remove(Theme.ACCENT).remove(Theme.GLOW).remove(Theme.WALLPAPER).remove(Theme.GLASS).remove(Theme.CORNERS).apply();
-                            render();
+                            ownColors(hp.edit()).remove(Theme.ACCENT).remove(Theme.GLOW).remove(Theme.WALLPAPER).remove(Theme.GLASS).remove(Theme.CORNERS).remove(Fonts.FONT).apply();
+                            recreate();
                         }))));
     }
 
@@ -310,7 +318,10 @@ public class SettingsActivity extends Activity {
             if (!on) { items.add("Switch now"); items.add("Delete"); }
             Hud.show(Hud.dialog(this).setTitle(name).setItems(items.toArray(new String[0]), (d, w) -> {
                 if (w == 0) askName("Rename loadout", name, n -> done(Loadouts.set(this, active, id, "name", n)));
-                else if (w == 1 && !timed) new TimePickerDialog(this, (p, h, m) -> done(Loadouts.set(this, active, id, Loadouts.START, h * 60 + m)), 8, 0, android.text.format.DateFormat.is24HourFormat(this)).show();
+                else if (w == 1 && !timed) {
+                    TimePickerDialog t = new TimePickerDialog(this, (p, h, m) -> done(Loadouts.set(this, active, id, Loadouts.START, h * 60 + m)), 8, 0, android.text.format.DateFormat.is24HourFormat(this));
+                    t.show(); Fonts.watch(t.getWindow().getDecorView());
+                }
                 else if (w == 1) done(Loadouts.set(this, active, id, Loadouts.START, null));
                 else if (w == 2) done(Loadouts.set(this, active, id, Loadouts.PLUG, plug ? null : true));
                 else if (w == 3) done(Loadouts.set(this, active, id, Loadouts.UNPLUG, unplug ? null : true));
@@ -409,7 +420,15 @@ public class SettingsActivity extends Activity {
                 int lost = Backup.restore(this, new String(b, 0, n, StandardCharsets.UTF_8));
                 Theme.load(this); ClockWidget.update(this); AnalogWidget.update(this); HudWidget.updateAll(this); // the theme or temperature unit may have changed; load alone skips the redraw in a fresh process
                 toast(lost == 0 ? "Layout imported" : "Layout imported, widgets to add again: " + lost);
+                recreate(); // the font may have changed
             } catch (Exception | StackOverflowError e) { toast("Import failed, nothing was changed"); } // unreadable, nested too deeply, or not a Katana backup
+        } else if (req == REQ_FONT) {
+            new Thread(() -> { // a cloud file can take long to read
+                try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                    Fonts.add(this, in);
+                    runOnUiThread(() -> { if (!isDestroyed()) recreate(); });
+                } catch (Exception e) { runOnUiThread(() -> toast("Could not use that file, pick a TTF or OTF font")); }
+            }).start();
         }
     }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }

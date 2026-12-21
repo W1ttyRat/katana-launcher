@@ -3,9 +3,9 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hud_cell"
     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="horizontal">
     <TextClock android:id="@+id/hud_cell_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"
-        android:textAllCaps="true" android:textColor="#E8E6FF" android:fontFamily="@font/space_mono" android:includeFontPadding="false"
+        android:textAllCaps="true" android:textColor="#E8E6FF" android:fontFamily="@font/chakra_petch" android:includeFontPadding="false"
         android:shadowColor="?attr/glowMain" android:shadowRadius="14" android:maxLines="1"/>
     <TextView android:id="@+id/hud_cell_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"
-        android:textColor="#E8E6FF" android:fontFamily="@font/space_mono" android:includeFontPadding="false"
+        android:textColor="#E8E6FF" android:fontFamily="@font/chakra_petch" android:includeFontPadding="false"
         android:shadowColor="?attr/glowMain" android:shadowRadius="14" android:maxLines="1" android:ellipsize="end"/>
 </LinearLayout>

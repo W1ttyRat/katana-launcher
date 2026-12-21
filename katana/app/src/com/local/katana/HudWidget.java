@@ -144,16 +144,17 @@ public class HudWidget extends AppWidgetProvider {
         return v;
     }
 
+    static final float EM = 0.65f; // room for one letter, in em: Chakra Petch averages up to 0.636 on wide texts, and Fonts squeezes wider fonts to this
     /** Text size, at most sp, at which a line of this many letters fits a widget this wide; a cut-off "100%" would read as 10. Width 0 is not known yet. */
     static float fit(float sp, int letters, int widthDp, float fontScale) {
         if (widthDp <= 0 || letters == 0) return sp;
-        return Math.min(sp, Math.max(6, (widthDp - 24) / (0.62f * letters * fontScale))); // 24dp side padding; Space Mono letters are 0.612 em wide
+        return Math.min(sp, Math.max(6, (widthDp - 24) / (EM * letters * fontScale))); // 24dp side padding
     }
 
     /** Keeps the second line inside the widget at large font sizes: smaller text if there is no room, but never smaller than it looks at the normal font size. Height 0 is not known yet. */
     static float fitHeight(float sp, int heightDp, float fontScale) {
         if (fontScale <= 1 || heightDp <= 0) return sp;
-        return Math.min(sp, Math.max(sp / fontScale, (heightDp - 22) / (2.1f * fontScale))); // 12dp padding and the battery bar; Space Mono lines are 1.48 em high, the second one 0.4 of that
+        return Math.min(sp, Math.max(sp / fontScale, (heightDp - 22) / (2.1f * fontScale))); // 12dp padding and the battery bar; lines are at most 1.32 em high in the bundled fonts, the second one 0.4 of that
     }
 
     static String order(Context c, int id) { return prefs(c).getString(id + "order", "0234"); }
@@ -208,8 +209,8 @@ public class HudWidget extends AppWidgetProvider {
         float[] best = { 1, 0 };
         for (int cols = 1; cols <= n; cols++) {
             int rows = (n + cols - 1) / cols;
-            float wide = (widthDp - 24) / (0.62f * cols * (letters + (cols > 1 ? 1 : 0)) * fontScale); // like fit, plus a space between columns
-            float high = (heightDp - 12) / (1.5f * rows * fontScale); // 12dp padding; Space Mono lines are 1.48 em high
+            float wide = (widthDp - 24) / (EM * cols * (letters + (cols > 1 ? 1 : 0)) * fontScale); // like fit, plus a space between columns
+            float high = (heightDp - 12) / (1.5f * rows * fontScale); // 12dp padding; lines are at most 1.32 em high in the bundled fonts
             float sp = Math.min(max, Math.min(wide, high));
             if (sp > best[1]) best = new float[] { cols, sp };
         }

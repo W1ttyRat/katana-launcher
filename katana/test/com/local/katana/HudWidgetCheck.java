@@ -15,15 +15,15 @@ public class HudWidgetCheck {
     @Test public void fit() {
         assertEquals(34, HudWidget.fit(34, 4, 0, 1), 0); // width not known yet
         assertEquals(34, HudWidget.fit(34, 4, 150, 1), 0); // wide enough
-        assertTrue(HudWidget.fit(34, 4, 80, 1) * 4 * 0.612f <= 80 - 24);
-        assertTrue(HudWidget.fit(34, 4, 80, 2) * 4 * 0.612f * 2 <= 80 - 24);
+        assertTrue(HudWidget.fit(34, 4, 80, 1) * 4 * 0.636f <= 80 - 24);
+        assertTrue(HudWidget.fit(34, 4, 80, 2) * 4 * 0.636f * 2 <= 80 - 24);
     }
     @Test public void gridFitsEverySize() {
         for (int n = 1; n <= HudWidget.CUSTOM_FIELDS.length; n++) for (int w = 60; w <= 400; w += 20) for (int h = 40; h <= 700; h += 20) for (float scale : new float[] { 1, 2 }) {
             float[] g = HudWidget.grid(52, n, 15, w, h, scale);
             int cols = (int) g[0], rows = (n + cols - 1) / cols;
             assertTrue(g[1] > 0 && g[1] <= 52);
-            assertTrue(cols * 15 * 0.612f * g[1] * scale <= w - 24);
+            assertTrue(cols * 15 * 0.636f * g[1] * scale <= w - 24);
             assertTrue(rows * 1.481f * g[1] * scale <= h - 12);
         }
         assertEquals(1, HudWidget.grid(22, 2, 5, 300, 300, 1)[0], 0); // one column when the text is as large as asked anyway

@@ -90,6 +90,7 @@ final class Hud {
         int in = Math.round(16 * b.getContext().getResources().getDisplayMetrics().density);
         a.getWindow().setBackgroundDrawable(new InsetDrawable(frame(b.getContext(), Theme.now(b.getContext()).accent, 0xF20D0E14), in));
         a.show();
+        Fonts.watch(a.getWindow().getDecorView());
         return a;
     }
 

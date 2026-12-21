@@ -59,6 +59,7 @@ public class LauncherActivity extends Activity {
     private AppRepo repo;
     private IconRenderer icons;
     private Theme theme; // as of onCreate
+    private String font; // Fonts.id as of onCreate
     private HomeStore home;
     private int iconDp, icon, labelDp; // icon size from SettingsActivity as of onCreate; icon and label width as drawn, capped to a cell
     private AppWidgetHost host;
@@ -123,6 +124,7 @@ public class LauncherActivity extends Activity {
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         theme = Theme.load(this);
+        font = Fonts.id(this);
         icons = new IconRenderer(this);
         home = new HomeStore(this);
         iconDp = getSharedPreferences("home", 0).getInt(SettingsActivity.ICON, 56);
@@ -357,6 +359,7 @@ public class LauncherActivity extends Activity {
             return in;
         });
         setContentView(root);
+        Fonts.watch(getWindow().getDecorView());
         buildGrid();
         if (Tutorial.due(this)) tutorial = new Tutorial(this, desk);
 
@@ -470,7 +473,7 @@ public class LauncherActivity extends Activity {
             recreate(); return;
         }
         if (autoLoadout()) return;
-        if (hp.getInt(SettingsActivity.ICON, 56) != iconDp || !Theme.load(this).id.equals(theme.id)) { recreate(); return; }
+        if (hp.getInt(SettingsActivity.ICON, 56) != iconDp || !Theme.load(this).id.equals(theme.id) || !Fonts.id(this).equals(font)) { recreate(); return; }
         scan.setVisibility(hp.getBoolean(Hud.SCANLINES, false) ? View.VISIBLE : View.GONE);
         react();
         int rim = hp.getInt("rim", 0); // may have changed in SettingsActivity
@@ -1254,6 +1257,7 @@ public class LauncherActivity extends Activity {
         box.addView(items);
         box.setPadding(dp(2), dp(8), dp(2), dp(8)); // rows scroll inside the frame, clear of its corners
         box.setAccessibilityPaneTitle("Menu for " + title);
+        Fonts.watch(box);
         box.measure(View.MeasureSpec.makeMeasureSpec(Math.min(dp(320), getWindow().getDecorView().getWidth() - dp(32)), View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
         PopupWindow m = new PopupWindow(box, box.getMeasuredWidth(), 0, true);
         m.setBackgroundDrawable(Hud.frame(this, theme.accent, 0xF20D0E14)); // like Hud.show
@@ -1409,7 +1413,7 @@ public class LauncherActivity extends Activity {
         });
         l.addView(new ImageView(this), new LinearLayout.LayoutParams(dp(icon), dp(icon)));
         TextView t = new TextView(this);
-        t.setTextColor(Color.WHITE); t.setTextSize(11); t.setLetterSpacing(-0.05f); t.setShadowLayer(4, 0, 1, 0xFF0D0E14); // the mono font runs wide; this keeps a gap between neighbours
+        t.setTextColor(Color.WHITE); t.setTextSize(11); t.setShadowLayer(4, 0, 1, 0xFF0D0E14);
         t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END); t.setGravity(Gravity.CENTER);
         l.addView(t, new LinearLayout.LayoutParams(dp(labelDp), -2));
         return l;

@@ -2,13 +2,13 @@
 <!-- Activity and dialog themes: the stock DeviceDefault themes with the bundled HUD font for every TextView, and the text glow of the widgets. -->
 <resources>
     <style name="Katana.Home" parent="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
-        <item name="android:fontFamily">@font/space_mono</item>
+        <item name="android:fontFamily">@font/chakra_petch</item>
     </style>
     <style name="Katana.Settings" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:fontFamily">@font/space_mono</item>
+        <item name="android:fontFamily">@font/chakra_petch</item>
     </style>
     <style name="Katana.Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
-        <item name="android:fontFamily">@font/space_mono</item>
+        <item name="android:fontFamily">@font/chakra_petch</item>
     </style>
     <style name="Glow.Neon" parent="">
         <item name="glowMain">#FF8F86FF</item>
