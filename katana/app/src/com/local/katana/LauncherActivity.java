@@ -101,6 +101,7 @@ public class LauncherActivity extends Activity {
     private String imageFor; // key of the app an image is being picked for
     private int reading; // picked images still being read
     private AlertDialog dialog; // last one opened, see show
+    private Tutorial tutorial; // null but on a new install
     private boolean dragging, started;
     private float dragX, dragY; // where the drag started on desk
     private int dragOffset; // cell grabbed within the dragged widget, as row * cols + col
@@ -357,6 +358,7 @@ public class LauncherActivity extends Activity {
         });
         setContentView(root);
         buildGrid();
+        if (Tutorial.due(this)) tutorial = new Tutorial(this, desk);
 
         gestures = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
@@ -413,7 +415,7 @@ public class LauncherActivity extends Activity {
         // a finger held that long may have opened a menu or started a drag
         if (!cutting && (menu != null || dragging || e.getEventTime() - e.getDownTime() > ViewConfiguration.getLongPressTimeout())) mayCut = false;
         int dir = mayCut ? Slash.direction(e.getX() - cutX, e.getY() - cutY, dp(96)) : -1;
-        String action = dir < 0 ? null : getSharedPreferences("home", 0).getString(Slash.CUTS[dir], null);
+        String action = dir < 0 ? null : getSharedPreferences("home", 0).getString(Slash.CUTS[dir], tutorial != null && tutorial.step == Tutorial.CUT ? Tutorial.DEMO : null);
         if (!cutting) {
             if (action == null) {
                 if (dir != Slash.SHORT) mayCut = false; // long enough to tell: a page or app list swipe that curves later stays one
@@ -428,13 +430,16 @@ public class LauncherActivity extends Activity {
         if (a == MotionEvent.ACTION_UP || !mayCut) {
             if (blade != null) { if (action != null) blade.burst(Slash.ms(this)); else blade.remove(); } // bent or drawn back: no action
             blade = null;
-            if (action != null) runAction(action);
+            if (action != null) { did(Tutorial.CUT); runAction(action); }
         }
         return true;
     }
 
+    private void did(int step) { if (tutorial != null) tutorial.did(step); }
+
     /** Runs what is set for a cut or for a swipe on an icon. */
     private void runAction(String action) {
+        if (action.equals(Tutorial.DEMO)) return;
         AppRepo.App a = repo.byKey.get(action);
         if (a != null) guard(a.key, () -> repo.launch(a, desk));
         else if (home.folders.containsKey(action)) openFolder(action);
@@ -507,6 +512,7 @@ public class LauncherActivity extends Activity {
         desk.animate().alpha(show ? 0 : 1).setDuration(200);
         react();
         if (show) {
+            did(Tutorial.APPS);
             search.setText(""); // also scrolls to the top
             drawer.setVisibility(View.VISIBLE);
             if (Slash.on(this, Slash.LIST)) {
@@ -945,6 +951,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void homeMenu(int cell) {
+        did(Tutorial.HOLD);
         java.util.Map<String, Runnable> items = new java.util.LinkedHashMap<>();
         items.put("Add widget", () -> pickWidget(cell));
         items.put("Wallpaper", this::pickWallpaper);
@@ -1245,6 +1252,7 @@ public class LauncherActivity extends Activity {
     private void openMenu(View v, String title, String app, LinearLayout items, Runnable dragIt) {
         v.getParent().requestDisallowInterceptTouchEvent(true); // keep the finger's moves coming to the icon, not to a scrolling list
         if (menu != null) menu.dismiss(); // two fingers can long-press two icons at once
+        did(Tutorial.HOLD);
         android.widget.ScrollView box = new android.widget.ScrollView(this);
         box.addView(items);
         box.setPadding(dp(2), dp(8), dp(2), dp(8)); // rows scroll inside the frame, clear of its corners
