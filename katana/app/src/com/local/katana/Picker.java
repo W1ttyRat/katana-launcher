@@ -119,7 +119,10 @@ final class Picker {
         box.addView(empty);
 
         a[0] = show.apply(b.setCustomTitle(box).setAdapter(list, (x, i) -> shown.get(i).pick.run()));
-        a[0].setOnDismissListener(x -> thread.quitSafely());
+        a[0].getWindow().getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() { // a rotation removes the window without a dismiss
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) { thread.quitSafely(); }
+        });
         for (int i = 0; i < rows.size(); i++) if (rows.get(i).on) { a[0].getListView().setSelection(Math.max(0, i - 2)); break; }
         Window win = a[0].getWindow();
         win.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM); // AlertDialog blocks the keyboard unless setView has a text field
