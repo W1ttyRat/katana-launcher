@@ -36,7 +36,8 @@ The cut, loadout and sheathed clips are slowed down.
 - **Cut gestures:** four directions, each set to an app, app shortcut, folder or loadout.
 - **Icon swipes:** swipe down on a home screen app to run a second action: an app, app shortcut, folder or loadout.
 - **Loadouts:** switch by hand, with a cut, at a time of day or when charging starts or stops.
-- **Sheathed apps:** with an optional daily time limit.
+- **Sheathed apps:** open only after a slash.
+- **Daily limits:** for any app, sheathed or not.
 - **Custom apps:** name, image, border style, glow color and slash style per app. Each one can be reset.
 - **Notification dots:** on apps and folders, off until you allow notification access. Only app names are read, and nothing leaves the phone.
 - **Widgets:** six of Katana's own, plus widgets from any other app. Move and resize them on the grid.
@@ -91,7 +92,7 @@ To give an app a swipe action, long-press it on the home screen or in the dock a
 
 To hide an app, long-press it in the app list. Settings > Home screen > Hidden apps brings it back.
 
-To sheathe an app, long-press it anywhere and tap Sheathe. "Daily limit" in the same menu needs usage access; once the time is used up, Katana does not open the app until midnight. It does not close an app that is already open, and notifications, Katana widgets and other apps can still open it.
+To sheathe an app, long-press it anywhere and tap Sheathe. "Daily limit" in the same menu works for any app, sheathed or not, and needs usage access; once the time is used up, Katana does not open the app until midnight. It does not close an app that is already open, and notifications, Katana widgets and other apps can still open it.
 
 Settings > System access > Notification dots opens the notification access page. If Android calls it a restricted setting because the APK was downloaded, open App info for Katana, tap the menu and allow restricted settings first.
 
