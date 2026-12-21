@@ -412,25 +412,23 @@ public class SettingsActivity extends Activity {
                 toast("Layout exported");
             } catch (Exception e) { toast("Export failed"); }
         } else if (req == REQ_IMPORT) {
-            try {
-                int lost = Backup.restore(this, new String(read(data.getData(), MAX_BACKUP), StandardCharsets.UTF_8));
+            try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                byte[] b = new byte[MAX_BACKUP + 1];
+                int n = 0;
+                for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; ) n += r; // readNBytes needs Android 13
+                if (n > MAX_BACKUP) throw new IOException("too big");
+                int lost = Backup.restore(this, new String(b, 0, n, StandardCharsets.UTF_8));
                 Theme.load(this); ClockWidget.update(this); AnalogWidget.update(this); HudWidget.updateAll(this); // the theme or temperature unit may have changed; load alone skips the redraw in a fresh process
                 toast(lost == 0 ? "Layout imported" : "Layout imported, widgets to add again: " + lost);
                 recreate(); // the font may have changed
             } catch (Exception | StackOverflowError e) { toast("Import failed, nothing was changed"); } // unreadable, nested too deeply, or not a Katana backup
         } else if (req == REQ_FONT) {
-            try { Fonts.add(this, read(data.getData(), Fonts.MAX)); recreate(); }
-            catch (Exception e) { toast("Could not use that file, pick a TTF or OTF font"); }
-        }
-    }
-    /** The whole file, at most max bytes. */
-    private byte[] read(Uri u, int max) throws IOException {
-        try (InputStream in = getContentResolver().openInputStream(u)) {
-            byte[] b = new byte[max + 1];
-            int n = 0;
-            for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; ) n += r; // readNBytes needs Android 13
-            if (n > max) throw new IOException("too big");
-            return Arrays.copyOf(b, n);
+            new Thread(() -> { // a cloud file can take long to read
+                try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                    Fonts.add(this, in);
+                    runOnUiThread(() -> { if (!isDestroyed()) recreate(); });
+                } catch (Exception e) { runOnUiThread(() -> toast("Could not use that file, pick a TTF or OTF font")); }
+            }).start();
         }
     }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }

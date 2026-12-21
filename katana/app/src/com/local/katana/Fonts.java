@@ -10,6 +10,8 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 final class Fonts {
@@ -22,7 +24,7 @@ final class Fonts {
     private static float squeeze; // horizontal scale that makes the font fit the Katana widgets
 
     static boolean hasImported(Context c) { return file(c).exists(); }
-    private static File file(Context c) { return new File(c.getFilesDir(), "font"); }
+    private static File file(Context c) { return new File(c.getNoBackupFilesDir(), "font"); } // a large font would push the app over the 25 MB limit of Android's backup, which then saves nothing
 
     /** The picked font; the default if the imported file is gone. */
     static int picked(Context c) {
@@ -35,11 +37,18 @@ final class Fonts {
         return i == IMPORTED ? i + ":" + file(c).lastModified() : String.valueOf(i);
     }
 
-    /** Saves a font file and picks it. Throws, changing nothing, if it is not a font. */
-    static void add(Context c, byte[] b) throws IOException {
-        File t = new File(c.getFilesDir(), "font.new");
+    /** Saves a font file and picks it. Throws, changing nothing, if it is not a font or too big. Slow, so not for the main thread; one import at a time, as they share a file. */
+    static synchronized void add(Context c, InputStream in) throws IOException {
+        File t = new File(c.getNoBackupFilesDir(), "font.new");
         try {
-            Files.write(t.toPath(), b);
+            try (OutputStream o = Files.newOutputStream(t.toPath())) {
+                byte[] b = new byte[1 << 16];
+                int n = 0;
+                for (int r; (r = in.read(b)) > 0; ) {
+                    if ((n += r) > MAX) throw new IOException("too big");
+                    o.write(b, 0, r);
+                }
+            }
             if (new Typeface.Builder(t).build() == null) throw new IOException("not a font");
             Files.move(t.toPath(), file(c).toPath(), StandardCopyOption.REPLACE_EXISTING);
         } finally { t.delete(); }
