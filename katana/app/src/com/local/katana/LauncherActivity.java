@@ -164,6 +164,7 @@ public class LauncherActivity extends Activity {
         };
         reactive = new Reactive(this);
         root.addView(reactive, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(topFade(), new FrameLayout.LayoutParams(-1, -1)); // over the glow, which would brighten the status bar
         root.addView(desk, new FrameLayout.LayoutParams(-1, -1));
         int pad = dp(8);
         pager = new Pager(this, () -> pageDots.invalidate());
@@ -455,6 +456,15 @@ public class LauncherActivity extends Activity {
         int old = reactive.color;
         reactive.update();
         if (reactive.color != old) dock.setBackground(Hud.frame(this, reactive.color == 0 ? theme.accent : reactive.color, theme.glass(0x66)));
+    }
+
+    /** Dark fade behind the status bar and the top rows, where the clock usually is, so they read on a bright wallpaper. */
+    private View topFade() {
+        View v = new View(this);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColors(new int[] { Theme.alpha(Theme.DARK, 0xB8), Theme.alpha(Theme.DARK, 0xB3), Theme.alpha(Theme.DARK, 0) }, new float[] { 0, 0.23f, 0.4f });
+        v.setBackground(g);
+        return v;
     }
 
     private void showDrawer(boolean show) {
