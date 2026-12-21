@@ -216,8 +216,8 @@ public class SettingsActivity extends Activity {
                         }))));
         Map<String, String> hidden = hiddenApps();
         section("App list",
-                row(0, "Hidden apps", hidden.isEmpty() ? "None" : String.join(", ", hidden.values()), true, chevron(), () -> {
-                    if (hidden.isEmpty()) { toast("Long-press an app in the app list to hide it"); return; }
+                hidden.isEmpty() ? row(0, "Hidden apps", "None. Long-press an app in the app list to hide it.", true, null, null)
+                : row(0, "Hidden apps", String.join(", ", hidden.values()), true, chevron(), () -> {
                     String[] keys = hidden.keySet().toArray(new String[0]);
                     Hud.show(Hud.dialog(this).setTitle("Tap an app to show it again")
                             .setItems(hidden.values().toArray(new String[0]), (d, w) -> { AppRepo.hide(this, keys[w], false); render(); }));
@@ -419,7 +419,7 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** Icon in a tinted circle (0 for none), title and summary, trailing view. A summary that needs action shows in the glow color. */
+    /** Icon in a tinted circle (0 for none), title and summary, trailing view (or null). A summary that needs action shows in the glow color. tap is null for a row that only tells something. */
     private View row(int icon, String title, String summary, boolean ok, View trailing, Runnable tap) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -441,8 +441,8 @@ public class SettingsActivity extends Activity {
         s.setPadding(0, dp(2), 0, 0);
         t.addView(s);
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        r.addView(trailing);
-        r.setOnClickListener(v -> tap.run());
+        if (trailing != null) r.addView(trailing);
+        if (tap != null) r.setOnClickListener(v -> tap.run());
         return r;
     }
 
