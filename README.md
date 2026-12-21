@@ -122,7 +122,7 @@ Accent, glow and corners can be changed in Settings > Theme, icon borders in Set
 |---|---|---|---|---|---|
 | `#0D0E14` | `#272831` | `#A7A5C4` | `#8F86FF` | `#FF2D8A` | `#E8174F` |
 
-Labels, menus and HUD readouts use Space Mono. Panels are see-through glass, so the wallpaper stays visible.
+Labels, menus and HUD readouts use Chakra Petch. Settings > Theme > Font also offers the system font, JetBrains Mono, Rajdhani, or a TTF or OTF file of your own. On another launcher, HUD widgets always use Chakra Petch. Panels are see-through glass, so the wallpaper stays visible.
 
 ## Download
 

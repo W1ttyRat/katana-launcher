@@ -38,7 +38,7 @@ final class Backup {
         // location and recent apps are left out on purpose: they are private and not part of the layout
         JSONObject s = new JSONObject();
         for (String k : LOOK) s.putOpt(k, hp.get(k));
-        for (String k : new String[] { SettingsActivity.ICON, Slash.SPEED, Slash.COLOR, Slash.ANGLE, Slash.SPARKS, Theme.GLASS, Theme.CORNERS }) s.putOpt(k, hp.get(k));
+        for (String k : new String[] { SettingsActivity.ICON, Slash.SPEED, Slash.COLOR, Slash.ANGLE, Slash.SPARKS, Theme.GLASS, Theme.CORNERS, Fonts.FONT }) s.putOpt(k, hp.get(k));
         for (String k : TOGGLES) s.putOpt(k, hp.get(k));
         for (String k : Slash.CUTS) s.putOpt(k, hp.get(k));
         s.put(AppRepo.HIDDEN, new JSONArray(AppRepo.hidden(c)));
@@ -108,6 +108,7 @@ final class Backup {
         e.remove(SettingsActivity.COLS).remove(SettingsActivity.ROWS); // a grid change not applied yet belongs to the old layout
         look(e, s);
         choice(e, s, Theme.GLASS, indexes(Theme.GLASSES)); choice(e, s, Theme.CORNERS, indexes(Theme.SHAPES));
+        choice(e, s, Fonts.FONT, indexes(Fonts.NAMES)); // an imported font file is not in the backup; without it Fonts falls back to the default
         choice(e, s, SettingsActivity.ICON, SettingsActivity.SIZES); choice(e, s, Slash.SPEED, Slash.MS);
         choice(e, s, Slash.ANGLE, indexes(Slash.ANGLES)); choice(e, s, Slash.SPARKS, indexes(Slash.AMOUNTS));
         if (s.has(Slash.COLOR)) e.putInt(Slash.COLOR, s.getInt(Slash.COLOR) | 0xFF000000); else e.remove(Slash.COLOR);

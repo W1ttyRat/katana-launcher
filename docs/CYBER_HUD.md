@@ -3,8 +3,8 @@
 Target look for the launcher: a game-like heads-up display over the katana wallpaper. Palette stays as in [THEME.md](THEME.md); the violet-to-pink gradient is no longer the default for everything.
 
 ## Look
-- Thin neon lines, angled corner brackets, monospace labels. Wallpaper stays the main image.
-- Font: one bundled OFL monospace font (JetBrains Mono or Space Mono) for labels, readouts, dock and dialogs. (#17)
+- Thin neon lines, angled corner brackets, techno labels. Wallpaper stays the main image.
+- Font: Chakra Petch (OFL) for labels, readouts, dock and dialogs; Settings > Theme > Font changes it. (#17)
 - Optional faint scanline overlay, off by default. (#17)
 
 ## Icons

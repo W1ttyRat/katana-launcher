@@ -80,7 +80,9 @@ adb shell settings put system accelerometer_rotation 1
 
 ## 8. HUD styling
 
-- Expect the monospace HUD font on home labels, the dock, the app list, folders, menus, dialogs and Settings.
+- Expect Chakra Petch on home labels, the dock, the app list, folders, menus, dialogs and Settings.
+- Settings > Theme > Font: pick each font. Expect Settings to change at once, and home labels, the app list, menus, dialogs and HUD widgets on returning home. The large time of the Katana clock and other apps' widgets keep their own font.
+- Font > Import file: pick a TTF or OTF. Expect it applied and listed as "Imported font", also after a force-stop. Pick a photo instead: expect a message and no change.
 - Expect the dock in a violet frame and the Remove bar in a pink frame, both with angled corner brackets; dialogs on an opaque violet frame.
 - In Settings > Theme, Scanlines is off on a fresh install. Turn it on, go home: expect faint horizontal lines over the whole screen, and taps, drags and drops still work through them.
 - Settings > Home screen > Icon border defaults to White hairline. Pick each of the six styles: expect home, dock, folder and app list icons to redraw with it. "Rim from app color" and "Glass tinted by app color" differ per app; grey icons get white. Force-stop and reopen: expect the choice kept.
