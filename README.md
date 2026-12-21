@@ -42,7 +42,7 @@ The cut, loadout and sheathed clips are slowed down.
 - **Notification dots:** on apps and folders, off until you allow notification access. Only app names are read, and nothing leaves the phone.
 - **Widgets:** six of Katana's own, plus widgets from any other app. Move and resize them on the grid.
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
-- **Themes:** accent and glow color, or both from the wallpaper, plus glass opacity and corner shape. One tap resets it all.
+- **Themes:** accent and glow color, each a preset, your own or from the wallpaper, plus glass opacity and corner shape. One tap resets it all.
 - **Blade slash:** plays when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed, color, angle and sparks are adjustable. Haptics and a sound are optional.
 - **Reactive glow:** red on low battery, a pulse while charging, and colors for weather and time of day. Each one is off until you turn it on.
 - **Backup:** export the home screen, folders, settings, custom apps and loadouts to a file and import it again.

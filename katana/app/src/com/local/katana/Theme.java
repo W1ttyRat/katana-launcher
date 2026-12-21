@@ -33,11 +33,12 @@ final class Theme {
     static synchronized Theme load(Context c) { // WeatherJob calls it off the main thread
         SharedPreferences p = c.getSharedPreferences("home", 0);
         int a = p.getInt(ACCENT, VIOLET), g = p.getInt(GLOW, PINK);
-        boolean wall = p.getBoolean(WALLPAPER, false);
+        boolean wallA = fromWallpaper(p, ACCENT), wallG = fromWallpaper(p, GLOW), wall = wallA || wallG;
         WallpaperColors w = wall ? WallpaperManager.getInstance(c).getWallpaperColors(WallpaperManager.FLAG_SYSTEM) : null;
         if (w != null) { // null for some live wallpapers: keep the picked colors
-            a = IconRenderer.accent(new int[] { w.getPrimaryColor().toArgb() });
-            g = w.getSecondaryColor() == null ? a : IconRenderer.accent(new int[] { w.getSecondaryColor().toArgb() });
+            int first = IconRenderer.accent(new int[] { w.getPrimaryColor().toArgb() });
+            if (wallA) a = first;
+            if (wallG) g = w.getSecondaryColor() == null ? first : IconRenderer.accent(new int[] { w.getSecondaryColor().toArgb() });
         }
         Theme t = new Theme(a, g, p.getInt(GLASS, 0), p.getInt(CORNERS, 0)), old = now;
         now = t;
@@ -45,6 +46,9 @@ final class Theme {
         if (old == null ? wall : !old.id.equals(t.id)) { ClockWidget.update(c); AnalogWidget.update(c); HudWidget.updateAll(c); }
         return t;
     }
+
+    /** Whether ACCENT or GLOW comes from the wallpaper: its own setting (key + WALLPAPER), else the one for both. */
+    static boolean fromWallpaper(SharedPreferences p, String key) { return p.getBoolean(key + WALLPAPER, p.getBoolean(WALLPAPER, false)); }
 
     static int alpha(int color, int a) { return color & 0x00FFFFFF | a << 24; }
 

@@ -167,11 +167,13 @@ public class SettingsActivity extends Activity {
     }
 
     private void theme(SharedPreferences hp) {
-        boolean wall = hp.getBoolean(Theme.WALLPAPER, false);
+        boolean wall = Theme.fromWallpaper(hp, Theme.ACCENT) && Theme.fromWallpaper(hp, Theme.GLOW);
+        View both = toggle(hp, Theme.WALLPAPER, wall, "Colors from wallpaper", "Take accent and glow from the wallpaper");
+        both.setOnClickListener(v -> { ownColors(hp.edit()).putBoolean(Theme.WALLPAPER, !wall).apply(); render(); });
         section("Colors",
-                colorRow(hp, Theme.ACCENT, "Accent color", Theme.VIOLET, theme.accent, wall),
-                colorRow(hp, Theme.GLOW, "Glow color", Theme.PINK, theme.glow, wall),
-                toggle(hp, Theme.WALLPAPER, wall, "Colors from wallpaper", "Take accent and glow from the wallpaper"));
+                colorRow(hp, Theme.ACCENT, "Accent color", Theme.VIOLET, theme.accent),
+                colorRow(hp, Theme.GLOW, "Glow color", Theme.PINK, theme.glow),
+                both);
         section("Surfaces",
                 choiceRow(hp, Theme.GLASS, "Glass opacity", Theme.GLASSES),
                 choiceRow(hp, Theme.CORNERS, "Corner shape", Theme.SHAPES),
@@ -181,10 +183,13 @@ public class SettingsActivity extends Activity {
                         .setMessage("Go back to the default colors, glass and corners?")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Reset", (d, w) -> {
-                            hp.edit().remove(Theme.ACCENT).remove(Theme.GLOW).remove(Theme.WALLPAPER).remove(Theme.GLASS).remove(Theme.CORNERS).apply();
+                            ownColors(hp.edit()).remove(Theme.ACCENT).remove(Theme.GLOW).remove(Theme.WALLPAPER).remove(Theme.GLASS).remove(Theme.CORNERS).apply();
                             render();
                         }))));
     }
+
+    /** Clears the wallpaper setting of each single color, so the one for both counts again. */
+    private static SharedPreferences.Editor ownColors(SharedPreferences.Editor e) { return e.remove(Theme.ACCENT + Theme.WALLPAPER).remove(Theme.GLOW + Theme.WALLPAPER); }
 
     private void home(SharedPreferences hp) {
         SharedPreferences wp = getSharedPreferences("w", 0);
@@ -263,7 +268,7 @@ public class SettingsActivity extends Activity {
                         .setSingleChoiceItems(Slash.SPEEDS, sel, (d, w) -> { hp.edit().putInt(Slash.SPEED, Slash.MS[w]).apply(); d.dismiss(); render(); })
                         )),
                 row(0, "Color", sc == 0 ? "Same as the theme" : Hud.colorName(sc), true, swatch(sc == 0 ? theme.glow : Theme.readable(sc)), () -> Hud.show(
-                        Hud.pickColor(this, "Slash color", "Hex color, like #8F86FF. Dark colors are lightened to stay visible.", sc == 0 ? null : sc, Hud::show, v -> { hp.edit().putInt(Slash.COLOR, v).apply(); render(); })
+                        Hud.pickColor(this, "Slash color", "Dark colors are lightened to stay visible.", sc == 0 ? null : sc, null, Hud::show, v -> { hp.edit().putInt(Slash.COLOR, v).apply(); render(); })
                                 .setNeutralButton("Same as the theme", (d, w) -> { hp.edit().remove(Slash.COLOR).apply(); render(); }))),
                 choiceRow(hp, Slash.ANGLE, "Angle", Slash.ANGLES),
                 choiceRow(hp, Slash.SPARKS, "Sparks", Slash.AMOUNTS),
@@ -463,13 +468,17 @@ public class SettingsActivity extends Activity {
                 .setSingleChoiceItems(names, at, (d, w) -> { hp.edit().putInt(key, w).apply(); d.dismiss(); render(); })));
     }
 
-    /** Theme color row: a preset or any hex color. Picking one turns wallpaper colors off. */
-    private View colorRow(SharedPreferences hp, String key, String title, int def, int shown, boolean wall) {
+    /** Theme color row: the wallpaper's color, a preset or any other. The other theme color stays as it is. */
+    private View colorRow(SharedPreferences hp, String key, String title, int def, int shown) {
         int c = hp.getInt(key, def);
-        return row(0, title, wall ? "From the wallpaper" : Hud.colorName(c), true, swatch(shown), () -> Hud.show(Hud.pickColor(this, title,
-                "Hex color, like #8F86FF. Dark colors are lightened to stay readable.", wall ? null : c, Hud::show, v -> pick(hp, key, v))));
+        boolean wall = Theme.fromWallpaper(hp, key);
+        return row(0, title, wall ? "From wallpaper" : Hud.colorName(c), true, swatch(shown), () -> Hud.show(Hud.pickColor(this, title,
+                "Dark colors are lightened to stay readable.", wall ? null : c, wall, Hud::show, v -> {
+                    SharedPreferences.Editor e = hp.edit().putBoolean(key + Theme.WALLPAPER, v == null);
+                    if (v != null) e.putInt(key, v);
+                    e.apply(); render();
+                })));
     }
-    private void pick(SharedPreferences hp, String key, int color) { hp.edit().putInt(key, color).remove(Theme.WALLPAPER).apply(); render(); }
 
     /** Home grid columns or rows. Checks the saved layout fits, then asks the launcher to move it, so its own copy of home stays the only writer. */
     private View gridRow(SharedPreferences hp, boolean cols) {

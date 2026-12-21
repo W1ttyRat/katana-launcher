@@ -1242,7 +1242,7 @@ public class LauncherActivity extends Activity {
                 else pickImage(key);
             } else if (i == 2) show(resettable(Hud.dialog(this).setTitle("Border").setSingleChoiceItems(IconRenderer.STYLES, border == null ? -1 : border, (x, w) -> { x.dismiss(); setCustom(key, Custom.BORDER, w); }), a, Custom.BORDER));
             else if (i == 4) slashStyle(key);
-            else show(resettable(Hud.pickColor(this, "Glow", "Hex color, like #8F86FF.", glow, this::show, v -> setCustom(key, Custom.GLOW, v)), a, Custom.GLOW));
+            else show(resettable(Hud.pickColor(this, "Glow", null, glow, null, this::show, v -> setCustom(key, Custom.GLOW, v)), a, Custom.GLOW));
         });
         if (c.length() > 0) b.setNeutralButton("Reset all", (d, i) -> setCustom(key, null, null));
         show(b);
@@ -1267,7 +1267,7 @@ public class LauncherActivity extends Activity {
         AlertDialog d = show(Hud.dialog(this).setTitle("Slash for " + a.label).setNegativeButton("Back", (x, w) -> customize(key)).setItems(items, (x, i) -> {
             if (i > fields.length) { slashStyle(key); return; }
             if (i == 0) {
-                show(Hud.pickColor(this, "Slash color", "Hex color, like #8F86FF.", color, this::show, v -> setSlash(key, Slash.COLOR, v))
+                show(Hud.pickColor(this, "Slash color", null, color, null, this::show, v -> setSlash(key, Slash.COLOR, v))
                         .setNeutralButton(same, (y, w) -> setSlash(key, Slash.COLOR, null)));
                 return;
             }

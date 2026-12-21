@@ -1,6 +1,6 @@
 # Theme
 
-These are the default colors. Settings > Theme changes the look (`Theme.java`): accent color (the violet), glow color (the hot pink), both from the wallpaper instead, glass opacity and corner shape. "Reset theme" goes back to the defaults, and the choices are part of the layout backup.
+These are the default colors. Settings > Theme changes the look (`Theme.java`): accent color (the violet), glow color (the hot pink), either or both from the wallpaper instead, glass opacity and corner shape. "Reset theme" goes back to the defaults, and the choices are part of the layout backup.
 
 - Any color can be picked. Dark ones are lightened until they read as text, and bright accents are toned down where they tint glass behind white text.
 - With another launcher, Katana widgets pick up new wallpaper colors at the next weather update or when Katana Settings opens.

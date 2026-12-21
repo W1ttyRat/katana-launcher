@@ -1,5 +1,8 @@
 // Unit test for Theme: the default colors stay as designed, and any other color keeps text readable.
 package com.local.katana;
+import android.content.SharedPreferences;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.Assert;
 import org.junit.Test;
 public class ThemeCheck {
@@ -25,6 +28,17 @@ public class ThemeCheck {
         int[] a = new int[4];
         for (int i = 0; i < 4; i++) a[i] = new Theme(0, 0, i, 0).glass(0x66) >>> 24;
         Assert.assertTrue(a[1] < a[0] && a[0] < a[2] && a[2] < a[3] && a[3] <= 255);
+    }
+    @Test public void wallpaperPerColor() {
+        Map<String, Boolean> m = new HashMap<>();
+        SharedPreferences p = (SharedPreferences) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { SharedPreferences.class },
+                (o, f, a) -> m.getOrDefault((String) a[0], (Boolean) a[1])); // only getBoolean is called
+        Assert.assertFalse(Theme.fromWallpaper(p, Theme.ACCENT));
+        m.put(Theme.WALLPAPER, true); // saved before each color had its own setting
+        Assert.assertTrue(Theme.fromWallpaper(p, Theme.ACCENT) && Theme.fromWallpaper(p, Theme.GLOW));
+        m.put(Theme.ACCENT + Theme.WALLPAPER, false); // an accent picked since: the glow stays
+        Assert.assertFalse(Theme.fromWallpaper(p, Theme.ACCENT));
+        Assert.assertTrue(Theme.fromWallpaper(p, Theme.GLOW));
     }
     static double contrast(int a, int b) {
         double x = Theme.luminance(a) + 0.05, y = Theme.luminance(b) + 0.05;
