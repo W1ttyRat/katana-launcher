@@ -209,14 +209,23 @@ adb shell settings put system accelerometer_rotation 1
 
 - Long-press a home app, tap "Swipe down: Not set" and pick a folder. Swipe down on the icon. Expect the folder to open and the app not to. Repeat with an app, a shortcut, and an icon in the dock.
 - Tap the icon: expect the app. Long-press and move: expect a drag. Swipe up from it: expect the app list. Swipe sideways from it: expect the page to turn, also when the swipe ends downwards.
-- Swipe down on an icon without an action, a folder or empty space: expect nothing.
+- Swipe down on an icon without an action, a folder or empty space: expect the notifications.
 - With a cut set for both downward directions, swipe straight down on the icon. Expect the swipe action; a diagonal still cuts.
 - Set the swipe to a sheathed app. Expect the slash dialog.
 - Delete the folder a swipe opens, then swipe. Expect only a message, and "Swipe down: Unavailable" in the menu.
 - Pick "Nothing": expect "Not set" and no action. Remove an app with an action and add it again: expect "Not set".
 - Force-stop and reopen: expect the actions kept. Export, clear them, import: expect them back. Import a backup from before icon swipes: expect it to work, without swipe actions.
 
-## 23. Readability
+## 23. Home gestures and menus
+
+- Swipe down on an empty spot and on a widget that does not scroll. Expect the notifications, and no tap on the widget. Swipe down on a widget with a list, such as a calendar or mail widget: expect the list to scroll.
+- Swipe between pages, also ending downwards, and draw a set cut downwards. Expect no notifications.
+- Swipe down in the app list and with a menu or folder open. Expect no notifications.
+- Long-press an empty spot, tap "Wallpaper". Expect a choice of apps, or the only one.
+- Long-press a folder, on the grid and in the dock. Expect a menu like an app's, with Open, Rename and Remove. Expect Remove to ask first, and Home to close the menu.
+- Long-press a folder and move without lifting. Expect the menu to close and the folder to follow the finger, to another cell or to Remove.
+
+## 24. Readability
 
 - Set a bright wallpaper. Expect the status bar, clock, date and temperature to read on a dark fade that is gone by the middle of the screen. Tap, long-press and drop an icon in the top row: expect them to work as before.
 - Settings > Blade slash, scroll down. Expect the rows to be cut off below the status bar.
