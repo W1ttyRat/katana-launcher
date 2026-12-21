@@ -186,6 +186,13 @@ adb shell settings put system accelerometer_rotation 1
 - With many sparks and the slow speed, play a few slashes. Expect no added janky frames (`adb shell dumpsys gfxinfo com.local.katana`).
 - Export, change the styles, import. Expect them back, also the ones of single apps.
 
+## 21. Command search
+
+- In the app list search, type `timer 1`. Expect "Start timer: 1 min" above the apps, and a tap to start it in the clock app.
+- Type `12*8`. Expect "= 96" and a tap to copy it. Type `12/0` and `12*`: expect no result and no crash.
+- Type `wifi`. Expect a tap to open the system Wi-Fi panel. Try the other words from the README too.
+- Type the name of an app that is also a command, such as `battery`. Expect the app below the command, and Enter to open the app. Enter runs the command only when no app matches.
+
 ## Results
 
 One row per run. List only steps that failed or need a note.
