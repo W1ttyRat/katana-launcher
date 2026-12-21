@@ -80,6 +80,8 @@ public class LauncherActivity extends Activity {
     private GridView list;
     private LinearLayout recent; // recently used apps above the list
     private EditText search;
+    private View rail, clear; // letter rail; button that empties the search
+    private TextView none; // in place of the list when no app matches
     private TextView remove, bubble;
     private TextView command; // quick command in the search text, above the matching apps
     private final HudLive live = new HudLive(this); // steps, memory and network speed in custom HUD widgets
@@ -231,6 +233,7 @@ public class LauncherActivity extends Activity {
         list.setAdapter(drawerAdapter);
 
         LinearLayout rail = new LinearLayout(this); // A-Z jump rail
+        this.rail = rail;
         rail.setOrientation(LinearLayout.VERTICAL);
         for (char c : RAIL.toCharArray()) {
             TextView t = new TextView(this);
@@ -259,6 +262,11 @@ public class LauncherActivity extends Activity {
         apps.addView(command, cl);
         apps.addView(recent, new LinearLayout.LayoutParams(-1, -2));
         apps.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        none = new TextView(this);
+        none.setTextSize(16); none.setTextColor(0xCCFFFFFF); none.setGravity(Gravity.CENTER_HORIZONTAL); none.setPadding(dp(16), dp(48), dp(16), 0);
+        none.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        apps.addView(none, new LinearLayout.LayoutParams(-1, 0, 1f));
+        list.setEmptyView(none);
         LinearLayout body = new LinearLayout(this);
         body.addView(apps, new LinearLayout.LayoutParams(0, -1, 1f));
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(28), -1);
@@ -283,7 +291,14 @@ public class LauncherActivity extends Activity {
         gear.setBackground(theme.card(this, 28)); gear.setContentDescription("Katana settings");
         gear.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         LinearLayout bar = new LinearLayout(this);
-        bar.addView(search, new LinearLayout.LayoutParams(0, -1, 1f));
+        search.setPaddingRelative(dp(20), 0, dp(52), 0); // room for the clear button
+        ImageView wipe = new ImageView(this);
+        wipe.setImageResource(R.drawable.ic_clear); wipe.setColorFilter(0xCCFFFFFF); wipe.setScaleType(ImageView.ScaleType.CENTER);
+        wipe.setContentDescription("Clear search"); wipe.setOnClickListener(v -> search.setText(""));
+        clear = wipe;
+        FrameLayout field = new FrameLayout(this);
+        field.addView(search, new FrameLayout.LayoutParams(-1, -1)); field.addView(clear, new FrameLayout.LayoutParams(dp(52), -1, Gravity.END));
+        bar.addView(field, new LinearLayout.LayoutParams(0, -1, 1f));
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(dp(52), -1);
         gl.setMarginStart(dp(8));
         bar.addView(gear, gl);
@@ -676,6 +691,9 @@ public class LauncherActivity extends Activity {
         drawerAdapter.notifyDataSetChanged();
 
         Command c = Command.of(q);
+        none.setText(c == null ? "No apps found" : "");
+        rail.setVisibility(shown.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+        clear.setVisibility(search.length() == 0 ? View.GONE : View.VISIBLE);
         command.setVisibility(c == null ? View.GONE : View.VISIBLE);
         command.setText(c == null ? "" : c.label);
         command.setOnClickListener(c == null ? null : v -> run(c));
@@ -1012,17 +1030,23 @@ public class LauncherActivity extends Activity {
                 return t;
             }
         };
+        TextView none = new TextView(b.getContext());
+        none.setText("No widgets found"); none.setTextSize(16); none.setPadding(dp(20), dp(16), dp(20), dp(8)); none.setVisibility(View.GONE);
+        none.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         EditText[] find = new EditText[1];
         find[0] = searchBox("Search widgets", EditorInfo.IME_ACTION_DONE, () -> {
             String q = fold(find[0].getText().toString().trim());
             rows.setNotifyOnChange(false); rows.clear();
             for (int i : order) if (fold(names[i]).contains(q)) rows.add(i); // names hold the app name too
             rows.notifyDataSetChanged();
+            none.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
             dialog.getListView().setSelection(0);
         });
-        FrameLayout box = new FrameLayout(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(16), dp(16), dp(16), dp(8));
-        box.addView(find[0], new FrameLayout.LayoutParams(-1, dp(52)));
+        box.addView(find[0], new LinearLayout.LayoutParams(-1, dp(52)));
+        box.addView(none);
         // in the title, because a long list pushes a view set with setView off the dialog
         show(b.setCustomTitle(box).setAdapter(rows, (d, i) -> addWidget(ps.get(rows.getItem(i)), cell)));
         android.view.Window w = dialog.getWindow();
