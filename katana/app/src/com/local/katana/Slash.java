@@ -99,7 +99,7 @@ class Slash {
     static int direction(float dx, float dy, float min) {
         float x = Math.abs(dx), y = Math.abs(dy);
         if (Math.hypot(x, y) < min) return SHORT;
-        if (y < 0.65f * x || y > (dy < 0 ? 1.5f : 2.5f) * x) return -1; // 33 to 56 degrees up; down has no gesture of its own, so to 68
+        if (y < 0.65f * x || y > (dy < 0 ? 1.5f : 2.5f) * x) return -1; // 33 to 56 degrees up; down to 68, as only icon swipes go that way
         return (dy < 0 ? 0 : 2) + (dx < 0 ? 0 : 1);
     }
 

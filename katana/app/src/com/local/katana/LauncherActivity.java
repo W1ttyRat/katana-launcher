@@ -1,4 +1,4 @@
-// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search with quick commands and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets, a diagonal cut across the home screen runs the action set for its direction. Also switches loadouts, from the menu, a cut, the clock or the charger.
+// Home screen: swipeable pages of glass app shortcuts and hosted widgets over the wallpaper, a 4-slot dock, notification dots, swipe-up app list with recent apps, search with quick commands and letter rail; long-press on an app opens its menu (moving drags it), dropping an app on another makes a folder (glass popup), long-press empty space adds widgets, a diagonal cut across the home screen runs the action set for its direction, a swipe down on an app icon runs the one set for that app. Also switches loadouts, from the menu, a cut, the clock or the charger.
 package com.local.katana;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -59,7 +59,7 @@ import java.util.List;
 import org.json.JSONObject;
 public class LauncherActivity extends Activity {
     private static final int HOST_ID = 1024, REQ_BIND = 1, REQ_CONFIG = 2, REQ_IMAGE = 3;
-    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003, HIDE = 1004, SHEATHE = 1005, LIMIT = 1006, CUSTOMIZE = 1007; // app menu items; shortcuts use 0..n
+    private static final int ADD = 1000, REMOVE = 1001, INFO = 1002, UNINSTALL = 1003, HIDE = 1004, SHEATHE = 1005, LIMIT = 1006, CUSTOMIZE = 1007, SWIPE = 1008; // app menu items; shortcuts use 0..n
     private static final String RAIL = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private AppRepo repo;
     private IconRenderer icons;
@@ -96,6 +96,8 @@ public class LauncherActivity extends Activity {
     private BaseAdapter drawerAdapter;
     private GestureDetector gestures;
     private float cutX, cutY; // where the finger went down
+    private String downApp; // app on the home screen icon the finger went down on, or null
+    private boolean swiped; // this touch just ran an icon's swipe action
     private boolean mayCut, cutting; // this touch can still become a cut; it is one, and nothing else gets it
     private Slash.Blade blade; // follows the cut; null in power saving
     private int[] pending; // widget being bound/configured: {appWidgetId, cell, w, h}
@@ -347,6 +349,9 @@ public class LauncherActivity extends Activity {
             @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
                 if (railTouch || menu != null || folderKey != null || Math.abs(vy) < Math.abs(vx) || Math.abs(vy) < 1500) return false;
                 if (!drawerOpen && vy < 0) showDrawer(true);
+                else if (!drawerOpen && home.swipes.containsKey(downApp) && e2.getY() - cutY > Math.abs(e2.getX() - cutX)) { // down as a whole, not a page swipe that ends downwards
+                    swiped = true; runAction(home.swipes.get(downApp));
+                }
                 else if (drawerOpen && vy > 0 && !list.canScrollVertically(-1)) showDrawer(false);
                 else return false;
                 return true;
@@ -356,7 +361,10 @@ public class LauncherActivity extends Activity {
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         if (cut(e)) return true;
-        gestures.onTouchEvent(e); return super.dispatchTouchEvent(e);
+        swiped = false;
+        gestures.onTouchEvent(e);
+        if (swiped) e.setAction(MotionEvent.ACTION_CANCEL); // a short swipe ends on the icon, which must not count as a tap too
+        return super.dispatchTouchEvent(e);
     }
 
     /** Turns a quick diagonal stroke on the home screen into a cut if its direction has an action, which runs when the finger lifts. True while the touch belongs to a cut. */
@@ -364,7 +372,7 @@ public class LauncherActivity extends Activity {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
             mayCut = !drawerOpen && folderKey == null && menu == null; cutting = false;
-            cutX = e.getX(); cutY = e.getY();
+            cutX = e.getX(); cutY = e.getY(); downApp = null; // the icon sets it when the touch reaches it
             return false;
         }
         if (a == MotionEvent.ACTION_POINTER_DOWN || a == MotionEvent.ACTION_CANCEL) mayCut = false;
@@ -386,12 +394,13 @@ public class LauncherActivity extends Activity {
         if (a == MotionEvent.ACTION_UP || !mayCut) {
             if (blade != null) { if (action != null) blade.burst(Slash.ms(this)); else blade.remove(); } // bent or drawn back: no action
             blade = null;
-            if (action != null) runCut(action);
+            if (action != null) runAction(action);
         }
         return true;
     }
 
-    private void runCut(String action) {
+    /** Runs what is set for a cut or for a swipe on an icon. */
+    private void runAction(String action) {
         AppRepo.App a = repo.byKey.get(action);
         if (a != null) guard(a.key, () -> repo.launch(a, desk));
         else if (home.folders.containsKey(action)) openFolder(action);
@@ -762,7 +771,7 @@ public class LauncherActivity extends Activity {
             v.setOnClickListener(x -> openFolder(key));
             v.setOnLongClickListener(x -> { dragIcon(x, cell); return true; }); // move, or drop on Remove
         } else if (a != null) {
-            v = item(); bind(v, a);
+            v = item(); bind(v, a); v.setTag(key); // the tag marks an app icon that can have a swipe action
             v.setOnClickListener(x -> launch(a, x, null));
             v.setOnLongClickListener(x -> { appMenu(x, a, () -> home.clear(cell), () -> dragIcon(x, cell)); return true; });
         }
@@ -1117,7 +1126,7 @@ public class LauncherActivity extends Activity {
 
     // ---- app menu ----
 
-    /** Shortcuts, then add/remove, customize, sheathe, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
+    /** Shortcuts, then add/remove, swipe action (home icons only), customize, sheathe, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
     private void appMenu(View v, AppRepo.App a, Runnable unpin, Runnable dragIt) {
         v.getParent().requestDisallowInterceptTouchEvent(true); // keep the finger's moves coming to the icon, not to a scrolling list
         PopupMenu m = new PopupMenu(this, v);
@@ -1127,6 +1136,10 @@ public class LauncherActivity extends Activity {
         for (int i = 0; i < sc.size(); i++) mm.add(0, i, i, sc.get(i).getShortLabel()).setIcon(repo.shortcutIcon(sc.get(i), dpi));
         if (unpin == null) mm.add(1, ADD, 100, "Add to home"); else mm.add(1, REMOVE, 100, "Remove"); // order: after the shortcuts
         if (unpin == null) mm.add(1, HIDE, 101, "Hide from app list");
+        if (v.getTag() != null) {
+            String now = home.swipes.get(a.key), label = now == null ? "Not set" : SettingsActivity.actionLabel(this, repo, home, now);
+            mm.add(1, SWIPE, 101, "Swipe down: " + (label == null ? "Unavailable" : label));
+        }
         mm.add(1, CUSTOMIZE, 101, "Customize");
         boolean sheathed = Sheath.apps(this).has(a.key);
         mm.add(1, SHEATHE, 101, sheathed ? "Unsheathe" : "Sheathe");
@@ -1142,6 +1155,10 @@ public class LauncherActivity extends Activity {
             else if (id == HIDE) { AppRepo.hide(this, a.key, true); filter(); Toast.makeText(this, "Hidden, undo in Settings > Hidden apps", Toast.LENGTH_SHORT).show(); }
             else if (id == SHEATHE) { Sheath.set(this, a.key, sheathed ? null : 0); redraw(); }
             else if (id == CUSTOMIZE) customize(a.key);
+            else if (id == SWIPE) SettingsActivity.pickAction(this, repo, home, "Swipe down on " + a.label, this::show, s -> {
+                if (s == null) home.swipes.remove(a.key); else home.swipes.put(a.key, s);
+                home.save();
+            });
             else if (id == LIMIT) limitMenu(a);
             else if (id == INFO) repo.appInfo(a, v);
             else startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.info.getComponentName().getPackageName(), null)));
@@ -1271,7 +1288,7 @@ public class LauncherActivity extends Activity {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER_HORIZONTAL);
         l.setOnTouchListener((x, e) -> { // after a long press, moving past the touch slop swaps the app menu for a drag
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); }
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getRawX(); downY = e.getRawY(); downApp = (String) x.getTag(); }
             else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && menu != null && menuOwner == x
                     && Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > ViewConfiguration.get(this).getScaledTouchSlop()) {
                 Runnable d = menuDrag; menu.dismiss(); d.run();

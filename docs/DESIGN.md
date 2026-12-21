@@ -17,7 +17,7 @@ One APK, `com.local.katana`:
 - New `LauncherActivity`: HOME/DEFAULT category, `singleTask`, `windowShowWallpaper` theme, transparent background.
 - New `AppRepo`: queries `PackageManager` for `ACTION_MAIN/CATEGORY_LAUNCHER` activities, listens for package add/remove.
 - New `IconRenderer`: composes the glass tile around each app icon (same look as the icon pack), cached on disk.
-- New `HomeStore`: home layout (pages, cells, dock, folders, widget placements) persisted as JSON in app files. Cells are numbered page after page, then the dock.
+- New `HomeStore`: home layout (pages, cells, dock, folders, widget placements, swipe actions) persisted as JSON in app files. Cells are numbered page after page, then the dock.
 - `Pager`: swipeable home pages, one `GridLayout` each.
 - `Dots`: notification listener that keeps the package names with a clearable notification.
 - `Custom`: per-app name, image, border style and glow color. Settings are in the "home" prefs, images are 128 px PNG files in `files/custom`, and the backup holds both. They are the same in every loadout.

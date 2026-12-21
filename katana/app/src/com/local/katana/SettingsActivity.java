@@ -8,6 +8,7 @@ import android.app.TimePickerDialog;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -241,35 +242,37 @@ public class SettingsActivity extends Activity {
         Hud.show(Hud.ask(this, title, null, old, "Name", s -> { if (s.isEmpty()) toast("Enter a name"); else then.accept(s); }));
     }
 
-    /** What a cut in direction i does: nothing, or an app, one of its shortcuts, a folder, or a loadout. */
+    /** What a cut in direction i does. */
     private View cutRow(SharedPreferences hp, HomeStore store, int i) {
-        String key = Slash.CUTS[i], now = hp.getString(key, null), label = now == null ? "Not set" : cutLabel(store, now);
-        return row(R.drawable.ic_palette, Slash.CUT_NAMES[i], label == null ? "Unavailable, tap to set again" : label, label != null, chevron(), () -> {
-            List<String> names = new ArrayList<>(), keys = new ArrayList<>();
-            names.add("Nothing"); keys.add(null);
-            for (Map.Entry<String, HomeStore.Folder> f : store.folders.entrySet()) { names.add("Folder: " + f.getValue().name); keys.add(f.getKey()); }
-            List<JSONObject> loadouts = Loadouts.list(this, store.loadout);
-            if (loadouts.size() > 1) for (JSONObject l : loadouts) { names.add("Loadout: " + l.optString("name")); keys.add(Loadouts.CUT + l.optString("id")); }
-            int first = keys.size();
-            for (AppRepo.App a : repo.apps) { names.add(a.label); keys.add(a.key); }
-            Hud.show(Hud.dialog(this).setTitle("Cut " + Slash.CUT_NAMES[i].toLowerCase(Locale.ROOT)).setItems(names.toArray(new String[0]), (d, w) -> {
-                AppRepo.App a = w < first ? null : repo.byKey.get(keys.get(w)); // null too if uninstalled meanwhile
-                List<ShortcutInfo> sc = a == null ? Collections.emptyList() : repo.shortcuts(a);
-                if (sc.isEmpty()) { setCut(hp, key, keys.get(w)); return; }
-                String[] items = new String[sc.size() + 1];
-                items[0] = "Open " + a.label;
-                for (int k = 0; k < sc.size(); k++) items[k + 1] = sc.get(k).getShortLabel().toString();
-                Hud.show(Hud.dialog(this).setTitle(a.label).setItems(items, (d2, k) ->
-                        setCut(hp, key, k == 0 ? a.key : Slash.SHORTCUT + sc.get(k - 1).getPackage() + "/" + sc.get(k - 1).getId())));
-            }));
-        });
+        String key = Slash.CUTS[i], now = hp.getString(key, null), label = now == null ? "Not set" : actionLabel(this, repo, store, now);
+        return row(R.drawable.ic_palette, Slash.CUT_NAMES[i], label == null ? "Unavailable, tap to set again" : label, label != null, chevron(), () ->
+                pickAction(this, repo, store, "Cut " + Slash.CUT_NAMES[i].toLowerCase(Locale.ROOT), Hud::show, action -> { hp.edit().putString(key, action).apply(); render(); })); // null clears it
     }
-    private void setCut(SharedPreferences hp, String key, String action) { hp.edit().putString(key, action).apply(); render(); } // null clears it
-    /** Name of a cut's app, shortcut, folder or loadout, or null if it is gone. */
-    private String cutLabel(HomeStore store, String action) {
+    /** Picks what a cut or a swipe on an icon does: nothing (null), or an app, one of its shortcuts, a folder, or a loadout. */
+    static void pickAction(Context c, AppRepo repo, HomeStore store, String title, Consumer<AlertDialog.Builder> show, Consumer<String> then) {
+        List<String> names = new ArrayList<>(), keys = new ArrayList<>();
+        names.add("Nothing"); keys.add(null);
+        for (Map.Entry<String, HomeStore.Folder> f : store.folders.entrySet()) { names.add("Folder: " + f.getValue().name); keys.add(f.getKey()); }
+        List<JSONObject> loadouts = Loadouts.list(c, store.loadout);
+        if (loadouts.size() > 1) for (JSONObject l : loadouts) { names.add("Loadout: " + l.optString("name")); keys.add(Loadouts.CUT + l.optString("id")); }
+        int first = keys.size();
+        for (AppRepo.App a : repo.apps) { names.add(a.label); keys.add(a.key); }
+        show.accept(Hud.dialog(c).setTitle(title).setItems(names.toArray(new String[0]), (d, w) -> {
+            AppRepo.App a = w < first ? null : repo.byKey.get(keys.get(w)); // null too if uninstalled meanwhile
+            List<ShortcutInfo> sc = a == null ? Collections.emptyList() : repo.shortcuts(a);
+            if (sc.isEmpty()) { then.accept(keys.get(w)); return; }
+            String[] items = new String[sc.size() + 1];
+            items[0] = "Open " + a.label;
+            for (int k = 0; k < sc.size(); k++) items[k + 1] = sc.get(k).getShortLabel().toString();
+            show.accept(Hud.dialog(c).setTitle(a.label).setItems(items, (d2, k) ->
+                    then.accept(k == 0 ? a.key : Slash.SHORTCUT + sc.get(k - 1).getPackage() + "/" + sc.get(k - 1).getId())));
+        }));
+    }
+    /** Name of an action's app, shortcut, folder or loadout, or null if it is gone. */
+    static String actionLabel(Context c, AppRepo repo, HomeStore store, String action) {
         if (action.startsWith(Slash.SHORTCUT)) return repo.shortcutLabel(action.substring(Slash.SHORTCUT.length()));
         if (action.startsWith(Loadouts.CUT)) {
-            JSONObject l = Loadouts.find(Loadouts.list(this, store.loadout), action.substring(Loadouts.CUT.length()));
+            JSONObject l = Loadouts.find(Loadouts.list(c, store.loadout), action.substring(Loadouts.CUT.length()));
             return l == null ? null : "Loadout: " + l.optString("name");
         }
         HomeStore.Folder f = store.folders.get(action);
