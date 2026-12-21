@@ -209,6 +209,12 @@ adb shell settings put system accelerometer_rotation 1
 - Pick "Nothing": expect "Not set" and no action. Remove an app with an action and add it again: expect "Not set".
 - Force-stop and reopen: expect the actions kept. Export, clear them, import: expect them back. Import a backup from before icon swipes: expect it to work, without swipe actions.
 
+## 23. Readability
+
+- Set a bright wallpaper. Expect the status bar, clock, date and temperature to read on a dark fade that is gone by the middle of the screen. Tap, long-press and drop an icon in the top row: expect them to work as before.
+- Settings > Blade slash, scroll down. Expect the rows to be cut off below the status bar.
+- Set the font size to its largest (`adb shell settings put system font_scale 2.0`). Expect names in the app list, its recent row and folders on up to two lines without overlap, and the HUD battery to show "CHARGING" in full while charging. Set it back: expect one line and the same sizes as before.
+
 ## Results
 
 One row per run. List only steps that failed or need a note.
