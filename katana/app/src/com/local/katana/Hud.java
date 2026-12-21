@@ -93,6 +93,21 @@ final class Hud {
         return a;
     }
 
+    /** Search field on a glass card; ime is the keyboard's enter action. */
+    static EditText searchBox(Context c, String hint, int ime, Runnable changed) {
+        int pad = Math.round(20 * c.getResources().getDisplayMetrics().density);
+        EditText t = new EditText(c);
+        t.setHint(hint); t.setSingleLine(); t.setTextColor(Color.WHITE); t.setHintTextColor(0x99FFFFFF);
+        t.setBackground(Theme.now(c).card(c, 28)); t.setPadding(pad, 0, pad, 0);
+        t.setImeOptions(ime);
+        t.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int n) { }
+            @Override public void afterTextChanged(Editable e) { changed.run(); }
+        });
+        return t;
+    }
+
     /** Dialog with one text field; then gets the trimmed text on OK. */
     static AlertDialog.Builder ask(Context c, String title, String message, String text, String description, Consumer<String> then) {
         int d = Math.round(8 * c.getResources().getDisplayMetrics().density);

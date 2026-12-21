@@ -22,9 +22,7 @@ import android.graphics.Insets;
 import android.graphics.Point;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.text.Editable;
 import android.text.TextUtils;
-import android.text.TextWatcher;
 import android.util.SizeF;
 import android.view.DragEvent;
 import android.view.GestureDetector;
@@ -39,7 +37,6 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -273,7 +270,7 @@ public class LauncherActivity extends Activity {
         rl.setMargins(0, dp(24), 0, dp(12));
         body.addView(rail, rl);
 
-        search = searchBox("Search", EditorInfo.IME_ACTION_GO, () -> { filter(); list.setAdapter(drawerAdapter); }); // back to the top; setSelection loses to the position GridView restores after a data change
+        search = Hud.searchBox(this, "Search", EditorInfo.IME_ACTION_GO, () -> { filter(); list.setAdapter(drawerAdapter); }); // back to the top; setSelection loses to the position GridView restores after a data change
         search.setOnEditorActionListener((v, id, e) -> { // enter launches the first match, or runs the command if no app matches
             if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true; // hardware enter sends down and up
             if (!shown.isEmpty()) { AppRepo.App a = shown.get(0); guard(a.key, () -> { repo.launch(a, v); showDrawer(false); }); }
@@ -666,19 +663,6 @@ public class LauncherActivity extends Activity {
         return l;
     }
 
-    private EditText searchBox(String hint, int ime, Runnable changed) {
-        EditText t = new EditText(this);
-        t.setHint(hint); t.setSingleLine(); t.setTextColor(Color.WHITE); t.setHintTextColor(0x99FFFFFF);
-        t.setBackground(theme.card(this, 28)); t.setPadding(dp(20), 0, dp(20), 0);
-        t.setImeOptions(ime);
-        t.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
-            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
-            @Override public void afterTextChanged(Editable e) { changed.run(); }
-        });
-        return t;
-    }
-
     /** Shows the apps again everywhere after a change to them. */
     private void redraw() { filter(); buildGrid(); if (folderKey != null) fillFolder(); }
 
@@ -999,60 +983,62 @@ public class LauncherActivity extends Activity {
     private void release(int id) { if (!Loadouts.widgetIds(this, home.loadout).contains(id)) host.deleteAppWidgetId(id); }
 
     private void pickWidget(int cell) {
-        List<AppWidgetProviderInfo> ps = widgets.getInstalledProviders();
-        String[] names = new String[ps.size()];
+        android.content.pm.PackageManager pm = getPackageManager();
+        java.util.Map<String, String> apps = new java.util.HashMap<>(); // package to app name
+        List<AppWidgetProviderInfo> ps = new ArrayList<>(widgets.getInstalledProviders());
+        for (AppWidgetProviderInfo p : ps) apps.computeIfAbsent(p.provider.getPackageName(), k -> p.getActivityInfo().applicationInfo.loadLabel(pm).toString());
+        // Katana's own widgets first, then the rest by app and name
+        ps.sort(java.util.Comparator.<AppWidgetProviderInfo, Boolean>comparing(p -> !getPackageName().equals(p.provider.getPackageName()))
+                .thenComparing(p -> apps.get(p.provider.getPackageName()), String.CASE_INSENSITIVE_ORDER).thenComparing(p -> p.provider.getPackageName())
+                .thenComparing(p -> p.loadLabel(pm), String.CASE_INSENSITIVE_ORDER));
+        String[] names = new String[ps.size()], subs = new String[names.length], same = new String[names.length], classes = new String[names.length];
         for (int i = 0; i < names.length; i++) {
             AppWidgetProviderInfo p = ps.get(i);
-            names[i] = p.getActivityInfo().applicationInfo.loadLabel(getPackageManager()) + ": " + p.loadLabel(getPackageManager());
+            int[] s = cellSize(p);
+            CharSequence about = p.loadDescription(this);
+            names[i] = p.loadLabel(pm); subs[i] = s[0] + "x" + s[1] + (TextUtils.isEmpty(about) ? "" : ", " + about);
+            same[i] = p.provider.getPackageName() + names[i] + subs[i]; classes[i] = p.provider.getShortClassName().replaceAll(".*[.$]", "");
         }
-        Integer[] order = new Integer[names.length];
-        for (int i = 0; i < order.length; i++) order[i] = i;
-        // Katana's own widgets first, then the rest by name
-        java.util.Arrays.sort(order, java.util.Comparator.<Integer, Boolean>comparing(i -> !getPackageName().equals(ps.get(i).provider.getPackageName()))
-                .thenComparing(i -> names[i], String.CASE_INSENSITIVE_ORDER));
-        AlertDialog.Builder b = Hud.dialog(this);
-        // the icon stands in for the app name, which screen readers still get
-        ArrayAdapter<Integer> rows = new ArrayAdapter<Integer>(b.getContext(), android.R.layout.select_dialog_item, new ArrayList<>(Arrays.asList(order))) {
-            @Override public View getView(int pos, View old, ViewGroup parent) {
-                TextView t = (TextView) super.getView(pos, old, parent);
-                int i = getItem(pos);
-                AppWidgetProviderInfo p = ps.get(i);
-                int[] s = cellSize(p);
-                String size = " (" + s[0] + "x" + s[1] + ")";
-                t.setText(p.loadLabel(getPackageManager()) + size);
-                t.setContentDescription(names[i] + size);
-                t.setTextSize(16); // same as the other dialogs
-                Drawable icon = p.getActivityInfo().applicationInfo.loadIcon(getPackageManager());
-                icon.setBounds(0, 0, dp(36), dp(36));
-                t.setCompoundDrawablesRelative(icon, null, null, null);
-                t.setCompoundDrawablePadding(dp(16));
-                t.setPaddingRelative(dp(24), dp(8), dp(24), dp(8));
-                return t;
+        String[] hints = Picker.hints(same, classes);
+        List<Picker.Row> rows = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            AppWidgetProviderInfo p = ps.get(i);
+            String pkg = p.provider.getPackageName();
+            if (i == 0 || !pkg.equals(ps.get(i - 1).provider.getPackageName())) rows.add(new Picker.Row(apps.get(pkg), () -> p.getActivityInfo().applicationInfo.loadIcon(pm)));
+            rows.add(new Picker.Row(names[i], subs[i] + (hints[i] == null ? "" : ", " + hints[i]), apps.get(pkg) + " " + names[i], false, () -> preview(p), () -> addWidget(p, cell)));
+        }
+        Picker.show(this, null, "Search widgets", "No widgets found", 104, 72, rows, this::show);
+    }
+
+    /** Picture of a widget: its app's image, else its preview layout or, for a HUD widget, the widget itself; else the app icon. Off the main thread. */
+    private Drawable preview(AppWidgetProviderInfo p) {
+        try {
+            Drawable d = p.loadPreviewImage(this, 0);
+            if (d != null) return d;
+            int[] s = cellSize(p);
+            int w = pager.getWidth() / home.cols * s[0], h = pager.getHeight() / home.rows * s[1];
+            float density = getResources().getDisplayMetrics().density;
+            android.widget.RemoteViews r = HudWidget.preview(this, p.provider, Math.round(w / density), Math.round(h / density));
+            if (r == null && p.previewLayout != 0) r = new android.widget.RemoteViews(p.provider.getPackageName(), p.previewLayout);
+            if (r != null) {
+                FrameLayout f = new FrameLayout(this);
+                View v = r.apply(getApplicationContext(), f);
+                f.addView(v); tick(v);
+                f.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+                f.layout(0, 0, w, h);
+                android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w / 2, h / 2, android.graphics.Bitmap.Config.ARGB_8888); // still larger than it is shown
+                android.graphics.Canvas c = new android.graphics.Canvas(b);
+                c.scale(0.5f, 0.5f); f.draw(c);
+                return new android.graphics.drawable.BitmapDrawable(getResources(), b);
             }
-        };
-        TextView none = new TextView(b.getContext());
-        none.setText("No widgets found"); none.setTextSize(16); none.setPadding(dp(20), dp(16), dp(20), dp(8)); none.setVisibility(View.GONE);
-        none.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        EditText[] find = new EditText[1];
-        find[0] = searchBox("Search widgets", EditorInfo.IME_ACTION_DONE, () -> {
-            String q = fold(find[0].getText().toString().trim());
-            rows.setNotifyOnChange(false); rows.clear();
-            for (int i : order) if (fold(names[i]).contains(q)) rows.add(i); // names hold the app name too
-            rows.notifyDataSetChanged();
-            none.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
-            dialog.getListView().setSelection(0);
-        });
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(16), dp(16), dp(16), dp(8));
-        box.addView(find[0], new LinearLayout.LayoutParams(-1, dp(52)));
-        box.addView(none);
-        // in the title, because a long list pushes a view set with setView off the dialog
-        show(b.setCustomTitle(box).setAdapter(rows, (d, i) -> addWidget(ps.get(rows.getItem(i)), cell)));
-        android.view.Window w = dialog.getWindow();
-        w.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM); // AlertDialog blocks the keyboard unless setView has a text field
-        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        w.setGravity(Gravity.TOP); // search stays put while the list shrinks
+        } catch (RuntimeException e) { } // a layout that can't be drawn outside a window
+        return p.getActivityInfo().applicationInfo.loadIcon(getPackageManager());
+    }
+
+    /** Sets the time on the clocks in v, which they otherwise do only in a window. */
+    private static void tick(View v) {
+        if (v instanceof android.widget.TextClock) ((android.widget.TextClock) v).refreshTime();
+        else if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) tick(((ViewGroup) v).getChildAt(i));
     }
 
     /** Default size in cells: the provider's target size, else enough cells for its minimum size. */
@@ -1195,7 +1181,7 @@ public class LauncherActivity extends Activity {
         });
         if (v.getTag() != null) {
             String now = home.swipes.get(a.key), label = now == null ? "Not set" : SettingsActivity.actionLabel(this, repo, home, now);
-            menuItem(items, "Swipe down: " + (label == null ? "Unavailable" : label), null, () -> SettingsActivity.pickAction(this, repo, home, "Swipe down on " + a.label, this::show, s -> {
+            menuItem(items, "Swipe down: " + (label == null ? "Unavailable" : label), null, () -> SettingsActivity.pickAction(this, repo, home, "Swipe down on " + a.label, now, this::show, s -> {
                 if (s == null) home.swipes.remove(a.key); else home.swipes.put(a.key, s);
                 home.save();
             }));
