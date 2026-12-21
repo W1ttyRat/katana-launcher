@@ -113,6 +113,8 @@ adb shell settings put system accelerometer_rotation 1
 - Open a few apps. Expect them in the top row of the app list, newest first; the row goes away while searching.
 - Long-press and swipe sideways on an empty spot in the recent row. Expect nothing to happen, also on the home screen behind it.
 - Search "ma". Expect Maps before Gmail, and Enter to open the first result.
+- Search "zqxj". Expect "No apps found" and no letter rail. Tap the clear button: expect the whole list back and the keyboard still open.
+- With no hidden apps, look at Settings > Home screen > Hidden apps. Expect the tip there, no arrow, and nothing on a tap.
 - Scroll the app list down, go back, open it again. Expect it at the top.
 - Long-press an app, "Hide from app list". Expect it gone from the list, recent row and search, but kept on home. Settings > Home screen > Hidden apps brings it back.
 
@@ -129,7 +131,8 @@ adb shell settings put system accelerometer_rotation 1
 ## 14. Theme
 
 - Settings > Theme: pick an accent, a glow color, a glass opacity and a corner shape. Expect Settings, dialogs, dock, app list, folders, icon tiles, blade slash and all Katana widgets to follow.
-- Accent color > Custom, enter `000000`. Expect a grey that still reads as text. Enter `xyz`: expect a message and no change.
+- Accent color > Custom, enter `000000`. Expect a grey that still reads as text. Enter `xyz` and tap OK: expect an error, with the dialog and the text still there. Move the sliders: expect the preview and the code to follow.
+- Pick "From wallpaper" for the glow only, then for the accent only. Expect it checked in that list, and the other color unchanged each time. Import a backup with wallpaper colors from before that: expect both from the wallpaper.
 - Turn on "Colors from wallpaper", change the wallpaper, go home. Expect new colors, also on the widgets.
 - Force-stop and reopen. Expect the theme kept. Export, reset the theme, import. Expect it back.
 - "Reset theme". Expect the violet and pink look again, icons included.
