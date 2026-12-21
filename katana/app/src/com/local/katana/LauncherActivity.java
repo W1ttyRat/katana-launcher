@@ -494,17 +494,16 @@ public class LauncherActivity extends Activity {
     private void launch(AppRepo.App a, View v, Runnable after) {
         if (Slash.running.containsKey(v)) return; // a second tap mid-slash would launch twice
         Runnable go = () -> { repo.launch(a, v); if (after != null) after.run(); };
-        if (Sheath.apps(this).has(a.key)) guard(a.key, go); // has a slash of its own
-        else if (Slash.on(this, Slash.LAUNCH)) Slash.play(v, a.key, Slash.ms(this) * 3 / 5, false, go); // ~150 ms at the default speed
-        else go.run();
+        boolean slash = Slash.on(this, Slash.LAUNCH) && !Sheath.sheathed(Sheath.get(this, a.key)); // a sheathed app has a slash of its own
+        guard(a.key, slash ? () -> Slash.play(v, a.key, Slash.ms(this) * 3 / 5, false, go) : go); // ~150 ms at the default speed
     }
 
-    /** Runs open, for a sheathed app only after a slash across its icon or the Open button, and not once its daily limit is used up. key may be null. */
+    /** Runs open, for a sheathed app only after a slash across its icon or the Open button, and for any app not once its daily limit is used up. key may be null. */
     private void guard(String key, Runnable open) {
-        org.json.JSONObject sheathed = Sheath.apps(this);
         AppRepo.App a = key == null ? null : repo.byKey.get(key);
-        if (a == null || !sheathed.has(key)) { open.run(); return; }
-        int limit = sheathed.optInt(key);
+        Integer saved = a == null ? null : Sheath.get(this, key);
+        if (saved == null) { open.run(); return; }
+        int limit = Sheath.limit(saved);
         String use = "";
         if (limit > 0 && !Sheath.access(this)) use = "\n\nThe daily limit is off until Katana has usage access.";
         else if (limit > 0) {
@@ -515,6 +514,7 @@ public class LauncherActivity extends Activity {
                 return;
             }
         }
+        if (!Sheath.sheathed(saved)) { open.run(); return; }
         ImageView icon = new ImageView(this); icons.bind(a, icon);
         FrameLayout box = new FrameLayout(this); // wider than the icon, so a stroke can start and end beside it
         box.addView(icon, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
@@ -541,17 +541,33 @@ public class LauncherActivity extends Activity {
         });
     }
 
-    /** Picks a sheathed app's daily limit, then asks for usage access if that is missing. */
+    /** Sheathes or unsheathes the app; the first time, says what that does. */
+    private void sheathe(AppRepo.App a, boolean on) {
+        Sheath.set(this, a.key, on, Sheath.limit(Sheath.get(this, a.key)));
+        redraw();
+        SharedPreferences hp = getSharedPreferences("home", 0);
+        if (!on || hp.getBoolean(Sheath.EXPLAINED, false)) return;
+        hp.edit().putBoolean(Sheath.EXPLAINED, true).apply();
+        show(Hud.dialog(this).setTitle(a.label + " is sheathed")
+                .setMessage("From now on you slash across its icon before it opens. The small pause helps with apps you open out of habit.\n\nTo undo it, long-press the app and tap Unsheathe.")
+                .setPositiveButton("OK", null));
+    }
+
+    /** Picks an app's daily limit, then asks for usage access if that is missing. */
     private void limitMenu(AppRepo.App a) {
         int[] min = { 0, 15, 30, 60, 120 };
-        show(Hud.dialog(this).setTitle("Daily limit for " + a.label).setItems(new String[] { "No limit", "15 min", "30 min", "1 hour", "2 hours" }, (d, i) -> {
-            Sheath.set(this, a.key, min[i]);
+        Integer saved = Sheath.get(this, a.key);
+        int now = -1; // stays so for another limit from an edited backup
+        for (int i = 0; i < min.length; i++) if (min[i] == Sheath.limit(saved)) now = i;
+        show(Hud.dialog(this).setTitle("Daily limit for " + a.label).setSingleChoiceItems(new String[] { "No limit", "15 min", "30 min", "1 hour", "2 hours" }, now, (d, i) -> {
+            d.dismiss();
+            Sheath.set(this, a.key, Sheath.sheathed(saved), min[i]);
             if (i == 0 || Sheath.access(this)) return;
             Toast.makeText(this, "Allow usage access for Katana to count the time", Toast.LENGTH_LONG).show();
             startActivity(new Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS));
         }));
     }
-    private void dim(ImageView icon, String key) { icon.setImageAlpha(Sheath.apps(this).has(key) ? 89 : 255); } // the picture only, so the notification dot stays bright
+    private void dim(ImageView icon, String key) { icon.setImageAlpha(Sheath.sheathed(Sheath.get(this, key)) ? 89 : 255); } // the picture only, so the notification dot stays bright
 
     /** Slash for a menu or dialog: clip wipes in a dialog window; an app menu only gets the blade over its icon. app: see Slash.play. */
     private void slashMenu(View v, String app, boolean clip) { if (Slash.on(this, Slash.MENU)) Slash.play(v, app, Slash.ms(this), clip, null); }
@@ -1137,7 +1153,7 @@ public class LauncherActivity extends Activity {
 
     // ---- app menu ----
 
-    /** Shortcuts, then add/remove, swipe action (home icons only), customize, sheathe, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
+    /** Shortcuts, then add/remove, swipe action (home icons only), customize, sheathe, daily limit, app info and uninstall. unpin takes the app off home or out of its folder; null in the app list. Moving the finger closes the menu and runs dragIt. */
     private void appMenu(View v, AppRepo.App a, Runnable unpin, Runnable dragIt) {
         v.getParent().requestDisallowInterceptTouchEvent(true); // keep the finger's moves coming to the icon, not to a scrolling list
         if (menu != null) menu.dismiss(); // two fingers can long-press two icons at once
@@ -1161,9 +1177,11 @@ public class LauncherActivity extends Activity {
             }));
         }
         menuItem(items, "Customize", null, () -> customize(a.key));
-        boolean sheathed = Sheath.apps(this).has(a.key);
-        menuItem(items, sheathed ? "Unsheathe" : "Sheathe", null, () -> { Sheath.set(this, a.key, sheathed ? null : 0); redraw(); });
-        if (sheathed) menuItem(items, "Daily limit", null, () -> limitMenu(a));
+        Integer saved = Sheath.get(this, a.key);
+        boolean sheathed = Sheath.sheathed(saved);
+        int limit = Sheath.limit(saved);
+        menuItem(items, sheathed ? "Unsheathe" : "Sheathe", null, () -> sheathe(a, !sheathed));
+        menuItem(items, "Daily limit" + (limit == 0 ? "" : ": " + limit + " min" + (Sheath.access(this) ? "" : ", needs usage access")), null, () -> limitMenu(a));
         menuItem(items, "App info", null, () -> { repo.appInfo(a, v); closeAll(); });
         if ((a.info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) == 0) menuItem(items, "Uninstall", null, () -> {
             startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.info.getComponentName().getPackageName(), null)));
@@ -1347,7 +1365,7 @@ public class LauncherActivity extends Activity {
         icons.bind(a, (ImageView) l.getChildAt(0));
         ((TextView) l.getChildAt(1)).setText(a.label);
         dim((ImageView) l.getChildAt(0), a.key);
-        v.setContentDescription(Sheath.apps(this).has(a.key) ? a.label + ", sheathed" : a.label);
+        v.setContentDescription(Sheath.sheathed(Sheath.get(this, a.key)) ? a.label + ", sheathed" : a.label);
         dot(l.getChildAt(0), Collections.singletonList(a.key));
     }
 
