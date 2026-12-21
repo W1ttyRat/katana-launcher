@@ -225,7 +225,16 @@ adb shell settings put system accelerometer_rotation 1
 - Long-press a folder, on the grid and in the dock. Expect a menu like an app's, with Open, Rename and Remove. Expect Remove to ask first, and Home to close the menu.
 - Long-press a folder and move without lifting. Expect the menu to close and the folder to follow the finger, to another cell or to Remove.
 
-## 24. Readability
+## 24. First-use tutorial
+
+A phone that already has Katana never shows it. Use another phone or user, or, without touching your data, a temporary build with `lastUpdateTime` passed twice in `Tutorial.due(Context)`; do not commit that.
+
+- Set a fresh install as the home app. Expect a card above the dock: swipe up, long-press, draw a cut. Do each: expect the next card after it, and none after the last. The cut only plays the blade while its direction is not set.
+- Expect "Next" to move on without doing the step, and "Skip tutorial" to end it. Restart in the middle: expect the same step. Restart after the end: expect no card.
+- With TalkBack on, expect each step to be read out, with how to do it in TalkBack, and both buttons to work.
+- Install this version over an older one: expect no card.
+
+## 25. Readability
 
 - Set a bright wallpaper. Expect the status bar, clock, date and temperature to read on a dark fade that is gone by the middle of the screen. Tap, long-press and drop an icon in the top row: expect them to work as before.
 - Settings > Blade slash, scroll down. Expect the rows to be cut off below the status bar.

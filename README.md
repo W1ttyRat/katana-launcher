@@ -84,6 +84,8 @@ The APK also works as an icon theme in Nova Launcher, with the white hairline st
   <img src="docs/images/icon-border.jpg" width="32%" alt="Icon border picker in a HUD-framed dialog">
 </p>
 
+On a new install, a short tutorial on the home screen shows the three basics: swipe up for apps, long-press for options, draw a cut.
+
 Long-press an empty spot on the home screen to add a widget, change the wallpaper, add or remove a page, or open Settings. Long-press a folder to open, rename or remove it. When the home screen is full, the next app or widget you add gets a new page by itself. To move an icon or widget to another page, drag it to the side of the screen and hold it there. Settings also opens from the gear next to search in the app list, or from the Katana Settings app.
 
 Cut gestures are set in Settings > Cut gestures. A direction that is set also catches page swipes, app list swipes, icon swipes and scrolling in a widget that are slanted that way, so keep those straight.
