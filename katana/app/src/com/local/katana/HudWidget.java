@@ -248,7 +248,7 @@ public class HudWidget extends AppWidgetProvider {
         PackageManager pm = c.getPackageManager();
         if (weather != null && pm.resolveActivity(weather, 0) != null) return new Intent(weather);
         weather = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_WEATHER);
-        if (pm.resolveActivity(weather, 0) != null) return new Intent(weather);
+        if (pm.resolveActivity(weather, PackageManager.MATCH_DEFAULT_ONLY) != null) return new Intent(weather); // starting it needs the default category too
         weather = null;
         for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0))
             if (r.activityInfo.packageName.contains("weather")) {
