@@ -23,6 +23,14 @@ public class SheathCheck {
         }
         assertFalse(Sheath.valid(24 * 60 + 1)); assertFalse(Sheath.valid(Integer.MIN_VALUE)); // from an edited backup
     }
+    @Test public void shortcutApp() {
+        java.util.Map<String, Integer> m = new java.util.LinkedHashMap<>();
+        m.put("a.b/Limited", -30);
+        assertEquals("a.b/Limited", Sheath.in(m, "a.b/id"));
+        m.put("a.b/Sheathed", 0); m.put("a.b/Other", -15);
+        assertEquals("a.b/Sheathed", Sheath.in(m, "a.b/id")); // the slash wins over a limit
+        assertNull(Sheath.in(m, "a/id")); assertNull(Sheath.in(m, "bad"));
+    }
     @Test public void meter() {
         Sheath.Meter m = new Sheath.Meter(100);
         m.on(10); m.off(50); assertEquals(0, m.sum);    // all before midnight

@@ -8,6 +8,8 @@ import android.os.Process;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.json.JSONException;
 import org.json.JSONObject;
 final class Sheath {
@@ -37,12 +39,21 @@ final class Sheath {
         for (Iterator<String> i = o.keys(); i.hasNext(); ) if (!valid(o.getInt(i.next()))) throw new JSONException("bad limit");
         return o.toString();
     }
-    /** Key of a sheathed or limited app in the package of a shortcut saved as "package/id", or null; a restored backup may hold one without the slash. */
+    /** Key of a sheathed, else a limited app in the package of a shortcut saved as "package/id", or null; a restored backup may hold one without the slash. */
     static String in(Context c, String shortcut) {
-        String pkg = shortcut.substring(0, shortcut.indexOf('/') + 1);
+        JSONObject o = apps(c);
+        Map<String, Integer> saved = new LinkedHashMap<>();
+        for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); saved.put(k, o.optInt(k)); }
+        return in(saved, shortcut);
+    }
+    static String in(Map<String, Integer> saved, String shortcut) {
+        String pkg = shortcut.substring(0, shortcut.indexOf('/') + 1), limited = null;
         if (pkg.isEmpty()) return null;
-        for (Iterator<String> i = apps(c).keys(); i.hasNext(); ) { String k = i.next(); if (k.startsWith(pkg)) return k; }
-        return null;
+        for (Map.Entry<String, Integer> e : saved.entrySet()) if (e.getKey().startsWith(pkg)) {
+            if (sheathed(e.getValue())) return e.getKey();
+            limited = e.getKey();
+        }
+        return limited;
     }
 
     static boolean access(Context c) {
