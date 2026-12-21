@@ -121,8 +121,11 @@ public class HudWidget extends AppWidgetProvider {
             main = n[0]; sub = n[1];
             open = n[2] == null ? tap(c, ALARM) : tap(c, DATE, new Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/" + n[2])));
         }
-        float sp = fit(size, k == TIME ? 5 : main == null ? 0 : main.length(), // "00:00"
-                m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), c.getResources().getConfiguration().fontScale);
+        int letters = k == TIME ? 5 : main == null ? 0 : main.length(); // "00:00"
+        if (k == BATTERY && f2) letters = Math.max(letters, 4); // "CHARGING" at 0.4 of the size, with its letter spacing
+        Bundle o = m.getAppWidgetOptions(id);
+        float scale = c.getResources().getConfiguration().fontScale;
+        float sp = fitHeight(fit(size, letters, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), scale), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), scale);
         for (int t : new int[] { R.id.hud_time, R.id.hud_main }) v.setTextViewTextSize(t, TypedValue.COMPLEX_UNIT_SP, sp);
         for (int t : new int[] { R.id.hud_date, R.id.hud_sub }) { v.setTextViewTextSize(t, TypedValue.COMPLEX_UNIT_SP, sp * 0.4f); v.setTextColor(t, accent); }
         // the font leaves blank space above and below capitals; at Large that pushed the second line out of a one-row widget
@@ -137,6 +140,12 @@ public class HudWidget extends AppWidgetProvider {
     static float fit(float sp, int letters, int widthDp, float fontScale) {
         if (widthDp <= 0 || letters == 0) return sp;
         return Math.min(sp, Math.max(6, (widthDp - 24) / (0.62f * letters * fontScale))); // 24dp side padding; Space Mono letters are 0.612 em wide
+    }
+
+    /** Keeps the second line inside the widget at large font sizes: smaller text if there is no room, but never smaller than it looks at the normal font size. Height 0 is not known yet. */
+    static float fitHeight(float sp, int heightDp, float fontScale) {
+        if (fontScale <= 1 || heightDp <= 0) return sp;
+        return Math.min(sp, Math.max(sp / fontScale, (heightDp - 22) / (2.1f * fontScale))); // 12dp padding and the battery bar; Space Mono lines are 1.48 em high, the second one 0.4 of that
     }
 
     static String order(Context c, int id) { return prefs(c).getString(id + "order", "0234"); }

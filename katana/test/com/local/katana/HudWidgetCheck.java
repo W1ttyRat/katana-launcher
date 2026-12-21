@@ -55,6 +55,13 @@ public class HudWidgetCheck {
         assertEquals("9.9M", HudLive.rate(10239 * 1024));
         assertEquals("12M", HudLive.rate(12 * 1024 * 1024));
     }
+    @Test public void fitHeight() {
+        assertEquals(34, HudWidget.fitHeight(34, 90, 0.9f), 0); // normal sizes stay as they are
+        assertEquals(34, HudWidget.fitHeight(34, 0, 2), 0);     // size not known yet
+        assertEquals(17, HudWidget.fitHeight(34, 90, 2), 0.01); // one row: looks like it does at 1.0
+        assertEquals(34, HudWidget.fitHeight(34, 190, 2), 0);   // two rows have room to grow
+        for (int h = 90; h < 300; h += 10) assertTrue(2.1f * 2 * HudWidget.fitHeight(34, h, 2) + 22 <= Math.max(h, 94)); // both lines and the bar fit
+    }
     @Test public void condition() {
         assertEquals("CLEAR", HudWidget.condition(0));
         assertEquals("PARTLY CLOUDY", HudWidget.condition(2));
