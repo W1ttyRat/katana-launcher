@@ -1152,7 +1152,7 @@ public class LauncherActivity extends Activity {
             if (id < sc.size()) guard(a.key, () -> repo.startShortcut(sc.get(id), v));
             else if (id == ADD) addToHome(a);
             else if (id == REMOVE) { unpin.run(); home.save(); buildGrid(); }
-            else if (id == HIDE) { AppRepo.hide(this, a.key, true); filter(); Toast.makeText(this, "Hidden, undo in Settings > Hidden apps", Toast.LENGTH_SHORT).show(); }
+            else if (id == HIDE) { AppRepo.hide(this, a.key, true); filter(); Toast.makeText(this, "Hidden, undo in Settings > Home screen > Hidden apps", Toast.LENGTH_SHORT).show(); }
             else if (id == SHEATHE) { Sheath.set(this, a.key, sheathed ? null : 0); redraw(); }
             else if (id == CUSTOMIZE) customize(a.key);
             else if (id == SWIPE) SettingsActivity.pickAction(this, repo, home, "Swipe down on " + a.label, this::show, s -> {
