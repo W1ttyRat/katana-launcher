@@ -1,4 +1,4 @@
-// Provider for the 2x2 neon analog clock widget; colors come from the theme, all animation is declared in the layout.
+// Provider for the 2x2 neon analog clock widget; colors come from the theme, all animation is declared in the layout. A tap opens the alarms.
 package com.local.katana;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -21,6 +21,7 @@ public class AnalogWidget extends AppWidgetProvider {
         v.setColorStateList(R.id.analog, "setMinuteHandTintList", ColorStateList.valueOf(t.accent));
         v.setColorStateList(R.id.analog, "setSecondHandTintList", ColorStateList.valueOf(t.glow));
         v.setInt(R.id.ring1, "setColorFilter", t.accent); v.setInt(R.id.ring2, "setColorFilter", t.glow);
+        v.setOnClickPendingIntent(R.id.analog, HudWidget.tap(c, HudWidget.ALARM));
         AppWidgetManager.getInstance(c).updateAppWidget(new ComponentName(c, AnalogWidget.class), v);
     }
 }

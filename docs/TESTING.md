@@ -84,6 +84,7 @@ adb shell settings put system accelerometer_rotation 1
 ## 9. HUD widgets
 
 - Add HUD time, HUD battery, HUD weather and HUD next alarm. Expect time and date, a 10-segment bar with percent and status, temperature and condition (after the first weather fetch), next alarm time.
+- Tap each Katana widget. Expect the clocks and next alarm to open the alarms, a date the calendar, battery the battery page, and a temperature the weather app (Katana Settings while there is no temperature). In a custom widget each field opens its own app or page.
 - Plug in the charger: expect "CHARGING" and the lit segments pulsing; unplug: expect a still bar.
 - Set or change an alarm in the clock app, go home: expect HUD next alarm to show it (weekday added when not today).
 - Long-press a HUD widget, drop in place, Style: change text size, alignment, accent and fields. Expect each change at once. Turning on "Calendar event" asks for calendar access; after allowing, expect the next event when it is sooner than the alarm.
