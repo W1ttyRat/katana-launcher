@@ -134,9 +134,9 @@ public class SettingsActivity extends Activity {
         section(null,
                 link(R.drawable.ic_slash, SLASH, "When it plays, speed and style"),
                 link(R.drawable.ic_glow, REACTIVE, "Battery, weather, time"),
-                link(R.drawable.ic_gesture, CUTS, "Actions for drawn cuts"));
+                link(R.drawable.ic_gesture, CUTS, "Swipe diagonally on the home screen to open things"));
         section(null,
-                link(R.drawable.ic_layers, LOADOUTS, "Switch, export, import"),
+                link(R.drawable.ic_layers, LOADOUTS, "Save whole home screen setups and switch between them"),
                 row(R.drawable.ic_settings, PAGES[ACCESS], off == 0 ? "Home app, location, battery and dots" : off == 1 ? "1 needs attention" : off + " need attention", off == 0, chevron(), () -> open(ACCESS)));
     }
     private View link(int icon, int to, String summary) { return row(icon, PAGES[to], summary, true, chevron(), () -> open(to)); }
