@@ -294,7 +294,9 @@ public class LauncherActivity extends Activity {
         bb.setColor(0xF20D0E14); bb.setCornerRadius(dp(theme.radius(28))); bb.setStroke(dp(1), 0x8CFFFFFF);
         bubble.setBackground(bb); bubble.setVisibility(View.GONE);
 
-        drawer = new FrameLayout(this);
+        drawer = new FrameLayout(this) {
+            @Override public boolean dispatchDragEvent(DragEvent e) { return false; } // the search box accepts text drags, so the closed list would take every drop meant for the home screen
+        };
         drawer.setBackgroundColor(0xB30D0E14); // dims the wallpaper, which the window blur softens behind it
         drawer.setVisibility(View.GONE);
         drawer.setOnTouchListener((v, e) -> true); // empty spots keep the touch, or it would reach the home screen behind
