@@ -1,4 +1,4 @@
-// Sheathed apps: which apps need a slash to open and their daily limits, today's use of an app from the usage log, and the check that a stroke crosses the icon.
+// Sheathed apps, which need a slash to open, and daily limits, which any app can have; today's use of an app from the usage log, and the check that a stroke crosses the icon.
 package com.local.katana;
 import android.app.AppOpsManager;
 import android.app.usage.UsageEvents;
@@ -8,32 +8,52 @@ import android.os.Process;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.json.JSONException;
 import org.json.JSONObject;
 final class Sheath {
-    static final String APPS = "sheathed"; // pref in "home": JSON of app key to daily limit in minutes, 0 for none
+    // pref in "home": JSON of app key to daily limit in minutes, 0 for none; below 0 the app has only that limit and is not sheathed
+    static final String APPS = "sheathed", EXPLAINED = "sheathExplained"; // EXPLAINED: true once the first Sheathe has told what it does
 
     static JSONObject apps(Context c) {
         try { return new JSONObject(c.getSharedPreferences("home", 0).getString(APPS, "{}")); }
         catch (JSONException e) { return new JSONObject(); } // only set and Backup write it, both valid
     }
-    /** Sheathes the app with a daily limit in minutes, 0 for none; null unsheathes it. */
-    static void set(Context c, String key, Integer limit) {
+    /** What APPS holds for the app, or null. */
+    static Integer get(Context c, String key) { JSONObject o = apps(c); return o.has(key) ? (Integer) o.optInt(key) : null; }
+    static boolean sheathed(Integer saved) { return saved != null && saved >= 0; }
+    /** Daily limit in minutes, 0 for none. */
+    static int limit(Integer saved) { return saved == null ? 0 : Math.abs(saved); }
+    /** What to save for an app, null for neither. */
+    static Integer value(boolean sheathed, int limit) { return sheathed ? (Integer) limit : limit > 0 ? (Integer) (-limit) : null; }
+    static boolean valid(int saved) { return Math.abs((long) saved) <= 24 * 60; }
+
+    static void set(Context c, String key, boolean sheathed, int limit) {
         JSONObject o = apps(c);
-        try { o.put(key, limit); } catch (JSONException e) { throw new IllegalStateException(e); } // put with null removes
+        try { o.put(key, value(sheathed, limit)); } catch (JSONException e) { throw new IllegalStateException(e); } // put with null removes
         c.getSharedPreferences("home", 0).edit().putString(APPS, o.toString()).apply();
     }
     /** o as the text to save; throws if it holds a bad limit. */
     static String checked(JSONObject o) throws JSONException {
-        for (Iterator<String> i = o.keys(); i.hasNext(); ) { int m = o.getInt(i.next()); if (m < 0 || m > 24 * 60) throw new JSONException("bad limit"); }
+        for (Iterator<String> i = o.keys(); i.hasNext(); ) if (!valid(o.getInt(i.next()))) throw new JSONException("bad limit");
         return o.toString();
     }
-    /** Key of a sheathed app in the package of a shortcut saved as "package/id", or null; a restored backup may hold one without the slash. */
+    /** Key of a sheathed, else a limited app in the package of a shortcut saved as "package/id", or null; a restored backup may hold one without the slash. */
     static String in(Context c, String shortcut) {
-        String pkg = shortcut.substring(0, shortcut.indexOf('/') + 1);
+        JSONObject o = apps(c);
+        Map<String, Integer> saved = new LinkedHashMap<>();
+        for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); saved.put(k, o.optInt(k)); }
+        return in(saved, shortcut);
+    }
+    static String in(Map<String, Integer> saved, String shortcut) {
+        String pkg = shortcut.substring(0, shortcut.indexOf('/') + 1), limited = null;
         if (pkg.isEmpty()) return null;
-        for (Iterator<String> i = apps(c).keys(); i.hasNext(); ) { String k = i.next(); if (k.startsWith(pkg)) return k; }
-        return null;
+        for (Map.Entry<String, Integer> e : saved.entrySet()) if (e.getKey().startsWith(pkg)) {
+            if (sheathed(e.getValue())) return e.getKey();
+            limited = e.getKey();
+        }
+        return limited;
     }
 
     static boolean access(Context c) {

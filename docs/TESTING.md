@@ -33,8 +33,9 @@ adb reboot
 
 ## 4. Widgets
 
-- Long-press empty home space, tap "Add widget". Expect each row to show its app's icon, widget name and size, without the app name.
-- Type an app or widget name in the search field above the list. Expect only matches to stay, and a tap to add the right one.
+- Long-press empty home space, tap "Add widget". Expect the widgets under a heading per app, Katana's first, each with a preview (the app icon if it has none), name, size and description. Same-named ones differ in size, description or a class name.
+- Fling through the list. Expect it to stay smooth while previews fill in.
+- Type an app or widget name in the search field above the list. Expect only matches and their headings to stay, "No widgets found" for no match, and a tap to add the right one.
 - Swipe up and tap the gear next to search. Expect Katana Settings to open.
 - Add "Neon clock". Expect it placed and showing time and temperature.
 - Add "Neon analog clock". Expect moving hands.
@@ -60,6 +61,9 @@ adb shell am start -a android.intent.action.VIEW -d "market://details?id=<pkg>"
 - After uninstall, expect it gone from the app list and its home cell empty, without a restart.
 - After reinstalling from the Play Store, expect it back in the app list and back in its home cell.
 - From the app menu, tap "Uninstall". Expect the system uninstall dialog; system apps have no Uninstall item.
+- Open the app menu from the home screen, dock, a folder and the app list. Expect Home, Back and a tap outside to close it, and moving the finger right after the long press to drag the icon.
+- Drag an app from the app list onto an empty home cell, an empty dock slot and another app. Expect it to land, and a folder on the last. Drag one already on home: expect "Already on home".
+- Set the font size to its largest and open the app menu in the app list. Expect "Hide from app list" in full and a long menu to scroll on screen.
 
 ## 7. Screen rotation lock
 
@@ -110,6 +114,8 @@ adb shell settings put system accelerometer_rotation 1
 - Open a few apps. Expect them in the top row of the app list, newest first; the row goes away while searching.
 - Long-press and swipe sideways on an empty spot in the recent row. Expect nothing to happen, also on the home screen behind it.
 - Search "ma". Expect Maps before Gmail, and Enter to open the first result.
+- Search "zqxj". Expect "No apps found" and no letter rail. Tap the clear button: expect the whole list back and the keyboard still open.
+- With no hidden apps, look at Settings > Home screen > Hidden apps. Expect the tip there, no arrow, and nothing on a tap.
 - Scroll the app list down, go back, open it again. Expect it at the top.
 - Long-press an app, "Hide from app list". Expect it gone from the list, recent row and search, but kept on home. Settings > Home screen > Hidden apps brings it back.
 
@@ -126,7 +132,8 @@ adb shell settings put system accelerometer_rotation 1
 ## 14. Theme
 
 - Settings > Theme: pick an accent, a glow color, a glass opacity and a corner shape. Expect Settings, dialogs, dock, app list, folders, icon tiles, blade slash and all Katana widgets to follow.
-- Accent color > Custom, enter `000000`. Expect a grey that still reads as text. Enter `xyz`: expect a message and no change.
+- Accent color > Custom, enter `000000`. Expect a grey that still reads as text. Enter `xyz` and tap OK: expect an error, with the dialog and the text still there. Move the sliders: expect the preview and the code to follow.
+- Pick "From wallpaper" for the glow only, then for the accent only. Expect it checked in that list, and the other color unchanged each time. Import a backup with wallpaper colors from before that: expect both from the wallpaper.
 - Turn on "Colors from wallpaper", change the wallpaper, go home. Expect new colors, also on the widgets.
 - Force-stop and reopen. Expect the theme kept. Export, reset the theme, import. Expect it back.
 - "Reset theme". Expect the violet and pink look again, icons included.
@@ -135,6 +142,7 @@ adb shell settings put system accelerometer_rotation 1
 
 - With nothing set, swipe between pages, swipe up for the app list, and draw diagonals. Expect all of them to act as before: a fast steep diagonal up still opens the app list.
 - Settings > Cut gestures: set an app, an app shortcut and a folder on three directions. Draw each cut. Expect the blade to follow the finger and the action to run on release.
+- Open the picker of a set direction again. Expect it at the current choice, marked "Current", with icons, a search field, and package names under apps with the same name. A set shortcut marks its app and is checked in the second list.
 - Draw a cut but bend it back before lifting. Expect no action. Start one on an icon and on a widget: expect no tap.
 - With all four set, repeat the page swipes, the app list swipe, and dragging an icon and a widget diagonally. Expect them to work as before.
 - Start a page swipe flat and curve it diagonally before lifting, then do the same with an app list swipe. Expect the page to turn and the list to open, and no cut.
@@ -163,12 +171,14 @@ adb shell settings put system accelerometer_rotation 1
 
 ## 18. Sheathed apps
 
-- Long-press an app, tap "Sheathe". Expect it dimmed on home, in the dock, in its folder, on the folder's tile and in the app list, also after a force-stop. "Unsheathe" brings it back.
+- Long-press an app, tap "Sheathe". Expect one explanation the first time ever, and none for the next app. Expect the app dimmed on home, in the dock, in its folder, on the folder's tile and in the app list, also after a force-stop. "Unsheathe" brings it back.
 - Tap it in each of those places, open it with Enter from search, with a cut, and through one of its shortcuts. Expect the slash dialog every time.
 - Slash across the icon: expect the app to open. A tap, a short stroke or one beside the icon does nothing. The Open button opens it, also with TalkBack. Cancel and Home close the dialog.
 - Without usage access, set a daily limit. Expect the usage access page, and the app still opening after a slash until access is allowed.
 - Allow access. Expect the minutes used in the dialog, and no way to open the app once the limit is reached.
-- Export, unsheathe, import. Expect it sheathed again with its limit.
+- Set a daily limit on an app that is not sheathed. Expect it to look and open as before, with the limit named in its menu, until the time is used up; then only the limit message, also from search, a cut and a shortcut.
+- Sheathe and unsheathe that app. Expect the limit kept.
+- Export, unsheathe, import. Expect it sheathed again with its limit. Import a backup from before limits stood alone: expect its sheathed apps and limits.
 
 ## 19. Custom apps
 
@@ -199,12 +209,36 @@ adb shell settings put system accelerometer_rotation 1
 
 - Long-press a home app, tap "Swipe down: Not set" and pick a folder. Swipe down on the icon. Expect the folder to open and the app not to. Repeat with an app, a shortcut, and an icon in the dock.
 - Tap the icon: expect the app. Long-press and move: expect a drag. Swipe up from it: expect the app list. Swipe sideways from it: expect the page to turn, also when the swipe ends downwards.
-- Swipe down on an icon without an action, a folder or empty space: expect nothing.
+- Swipe down on an icon without an action, a folder or empty space: expect the notifications.
 - With a cut set for both downward directions, swipe straight down on the icon. Expect the swipe action; a diagonal still cuts.
 - Set the swipe to a sheathed app. Expect the slash dialog.
 - Delete the folder a swipe opens, then swipe. Expect only a message, and "Swipe down: Unavailable" in the menu.
 - Pick "Nothing": expect "Not set" and no action. Remove an app with an action and add it again: expect "Not set".
 - Force-stop and reopen: expect the actions kept. Export, clear them, import: expect them back. Import a backup from before icon swipes: expect it to work, without swipe actions.
+
+## 23. Home gestures and menus
+
+- Swipe down on an empty spot and on a widget that does not scroll. Expect the notifications, and no tap on the widget. Swipe down on a widget with a list, such as a calendar or mail widget: expect the list to scroll.
+- Swipe between pages, also ending downwards, and draw a set cut downwards. Expect no notifications.
+- Swipe down in the app list and with a menu or folder open. Expect no notifications.
+- Long-press an empty spot, tap "Wallpaper". Expect a choice of apps, or the only one.
+- Long-press a folder, on the grid and in the dock. Expect a menu like an app's, with Open, Rename and Remove. Expect Remove to ask first, and Home to close the menu.
+- Long-press a folder and move without lifting. Expect the menu to close and the folder to follow the finger, to another cell or to Remove.
+
+## 24. First-use tutorial
+
+A phone that already has Katana never shows it. Use another phone or user, or, without touching your data, a temporary build with `lastUpdateTime` passed twice in `Tutorial.due(Context)`; do not commit that.
+
+- Set a fresh install as the home app. Expect a card above the dock: swipe up, long-press, draw a cut. Do each: expect the next card after it, and none after the last. The cut only plays the blade while its direction is not set.
+- Expect "Next" to move on without doing the step, and "Skip tutorial" to end it. Restart in the middle: expect the same step. Restart after the end: expect no card.
+- With TalkBack on, expect each step to be read out, with how to do it in TalkBack, and both buttons to work.
+- Install this version over an older one: expect no card.
+
+## 25. Readability
+
+- Set a bright wallpaper. Expect the status bar, clock, date and temperature to read on a dark fade that is gone by the middle of the screen. Tap, long-press and drop an icon in the top row: expect them to work as before.
+- Settings > Blade slash, scroll down. Expect the rows to be cut off below the status bar.
+- Set the font size to its largest (`adb shell settings put system font_scale 2.0`). Expect names in the app list, its recent row and folders on up to two lines without overlap, and the HUD battery to show "CHARGING" in full while charging. Set it back: expect one line and the same sizes as before.
 
 ## Results
 

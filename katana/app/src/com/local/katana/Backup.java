@@ -16,7 +16,7 @@ import org.json.JSONObject;
 final class Backup {
     private static final String[] TOGGLES = { Hud.SCANLINES, Slash.LIST, Slash.LAUNCH, Slash.HOME, Slash.MENU, Slash.HAPTICS, Slash.SOUND, Reactive.LOW, Reactive.CHARGE, Reactive.WEATHER, Reactive.TIME };
 
-    static final String[] LOOK = { "rim", Theme.ACCENT, Theme.GLOW, Theme.WALLPAPER }; // settings every loadout has its own of
+    static final String[] LOOK = { "rim", Theme.ACCENT, Theme.GLOW, Theme.WALLPAPER, Theme.ACCENT + Theme.WALLPAPER, Theme.GLOW + Theme.WALLPAPER }; // settings every loadout has its own of
 
     /** The saved layout with a grid change picked in Settings applied. */
     static HomeStore live(Context c) {
@@ -134,7 +134,7 @@ final class Backup {
     static void look(SharedPreferences.Editor e, JSONObject s) throws JSONException {
         choice(e, s, "rim", indexes(IconRenderer.STYLES));
         for (String k : new String[] { Theme.ACCENT, Theme.GLOW }) if (s.has(k)) e.putInt(k, s.getInt(k)); else e.remove(k); // any color is fine, Theme keeps it readable
-        if (s.has(Theme.WALLPAPER)) e.putBoolean(Theme.WALLPAPER, s.getBoolean(Theme.WALLPAPER)); else e.remove(Theme.WALLPAPER);
+        for (String k : new String[] { Theme.WALLPAPER, Theme.ACCENT + Theme.WALLPAPER, Theme.GLOW + Theme.WALLPAPER }) if (s.has(k)) e.putBoolean(k, s.getBoolean(k)); else e.remove(k);
     }
 
     private static int[] indexes(String[] names) { return java.util.stream.IntStream.range(0, names.length).toArray(); }

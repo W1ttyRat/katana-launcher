@@ -30,18 +30,19 @@ The cut, loadout and sheathed clips are slowed down.
 
 ## Features
 
-- **Home screen:** up to 9 pages, 3 to 8 columns and rows, a 4-slot dock, folders, and drag and drop.
+- **Home screen:** up to 9 pages, 3 to 8 columns and rows, a 4-slot dock, folders, and drag and drop. Swipe down for notifications.
 - **App list:** recently used apps on top, search at the bottom and an A-Z rail on the side. Apps can be hidden from it.
 - **Quick commands:** type `timer 10`, `12*8` or `wifi` in the search, then tap the result. Timers also take `30s` or `2h`, a calculation is copied, and `wifi`, `internet`, `bluetooth`, `volume`, `nfc`, `airplane`, `location`, `display`, `sound` and `battery` open the system's own controls.
 - **Cut gestures:** four directions, each set to an app, app shortcut, folder or loadout.
 - **Icon swipes:** swipe down on a home screen app to run a second action: an app, app shortcut, folder or loadout.
 - **Loadouts:** switch by hand, with a cut, at a time of day or when charging starts or stops.
-- **Sheathed apps:** with an optional daily time limit.
+- **Sheathed apps:** open only after a slash.
+- **Daily limits:** for any app, sheathed or not.
 - **Custom apps:** name, image, border style, glow color and slash style per app. Each one can be reset.
 - **Notification dots:** on apps and folders, off until you allow notification access. Only app names are read, and nothing leaves the phone.
 - **Widgets:** six of Katana's own, plus widgets from any other app. Move and resize them on the grid.
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
-- **Themes:** accent and glow color, or both from the wallpaper, plus glass opacity and corner shape. One tap resets it all.
+- **Themes:** accent and glow color, each a preset, your own or from the wallpaper, plus glass opacity and corner shape. One tap resets it all.
 - **Blade slash:** plays when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed, color, angle and sparks are adjustable. Haptics and a sound are optional.
 - **Reactive glow:** red on low battery, a pulse while charging, and colors for weather and time of day. Each one is off until you turn it on.
 - **Backup:** export the home screen, folders, settings, custom apps and loadouts to a file and import it again.
@@ -83,7 +84,9 @@ The APK also works as an icon theme in Nova Launcher, with the white hairline st
   <img src="docs/images/icon-border.jpg" width="32%" alt="Icon border picker in a HUD-framed dialog">
 </p>
 
-Long-press an empty spot on the home screen to add a widget, add or remove a page, or open Settings. When the home screen is full, the next app or widget you add gets a new page by itself. To move an icon or widget to another page, drag it to the side of the screen and hold it there. Settings also opens from the gear next to search in the app list, or from the Katana Settings app.
+On a new install, a short tutorial on the home screen shows the three basics: swipe up for apps, long-press for options, draw a cut.
+
+Long-press an empty spot on the home screen to add a widget, change the wallpaper, add or remove a page, or open Settings. Long-press a folder to open, rename or remove it. When the home screen is full, the next app or widget you add gets a new page by itself. To move an icon or widget to another page, drag it to the side of the screen and hold it there. Settings also opens from the gear next to search in the app list, or from the Katana Settings app.
 
 Cut gestures are set in Settings > Cut gestures. A direction that is set also catches page swipes, app list swipes, icon swipes and scrolling in a widget that are slanted that way, so keep those straight.
 
@@ -91,7 +94,7 @@ To give an app a swipe action, long-press it on the home screen or in the dock a
 
 To hide an app, long-press it in the app list. Settings > Home screen > Hidden apps brings it back.
 
-To sheathe an app, long-press it anywhere and tap Sheathe. "Daily limit" in the same menu needs usage access; once the time is used up, Katana does not open the app until midnight. It does not close an app that is already open, and notifications, Katana widgets and other apps can still open it.
+To sheathe an app, long-press it anywhere and tap Sheathe. "Daily limit" in the same menu works for any app, sheathed or not, and needs usage access; once the time is used up, Katana does not open the app until midnight. It does not close an app that is already open, and notifications, Katana widgets and other apps can still open it.
 
 Settings > System access > Notification dots opens the notification access page. If Android calls it a restricted setting because the APK was downloaded, open App info for Katana, tap the menu and allow restricted settings first.
 

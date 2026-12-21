@@ -83,7 +83,16 @@ public class HudWidget extends AppWidgetProvider {
 
     static void update(Context c, AppWidgetManager m, int id) {
         int k = kind(c, id);
-        if (k < 0) return;
+        if (k >= 0) m.updateAppWidget(id, views(c, k, id, m.getAppWidgetOptions(id)));
+    }
+    /** What a new widget of this size would show, or null if it is not one of these. */
+    static RemoteViews preview(Context c, ComponentName widget, int widthDp, int heightDp) {
+        Bundle o = new Bundle();
+        o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, widthDp); o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, heightDp);
+        for (int k = 0; k < KINDS.length; k++) if (widget.equals(new ComponentName(c, KINDS[k]))) return views(c, k, AppWidgetManager.INVALID_APPWIDGET_ID, o);
+        return null;
+    }
+    private static RemoteViews views(Context c, int k, int id, Bundle o) {
         SharedPreferences p = prefs(c);
         Theme th = Theme.now(c);
         int size = SP[p.getInt(id + "size", 1)], f = p.getInt(id + "fields", ~0), pick = p.getInt(id + "accent", 0), accent = pick == 0 ? th.accent : pick == 1 ? th.glow : COLORS[pick];
@@ -115,14 +124,16 @@ public class HudWidget extends AppWidgetProvider {
             open = tap(c, FORECAST);
             if (f1) sub = condition(w.getInt("c", -1));
         } else if (k == CUSTOM) {
-            rows(c, v, order(c, id), size, GRAVITY[p.getInt(id + "align", 0)], accent, m.getAppWidgetOptions(id));
+            rows(c, v, order(c, id), size, GRAVITY[p.getInt(id + "align", 0)], accent, o);
         } else {
             String[] n = next(c, f0, f1);
             main = n[0]; sub = n[1];
             open = n[2] == null ? tap(c, ALARM) : tap(c, DATE, new Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/" + n[2])));
         }
-        float sp = fit(size, k == TIME ? 5 : main == null ? 0 : main.length(), // "00:00"
-                m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), c.getResources().getConfiguration().fontScale);
+        int letters = k == TIME ? 5 : main == null ? 0 : main.length(); // "00:00"
+        if (k == BATTERY && f2) letters = Math.max(letters, 4); // "CHARGING" at 0.4 of the size, with its letter spacing
+        float scale = c.getResources().getConfiguration().fontScale;
+        float sp = fitHeight(fit(size, letters, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), scale), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), scale);
         for (int t : new int[] { R.id.hud_time, R.id.hud_main }) v.setTextViewTextSize(t, TypedValue.COMPLEX_UNIT_SP, sp);
         for (int t : new int[] { R.id.hud_date, R.id.hud_sub }) { v.setTextViewTextSize(t, TypedValue.COMPLEX_UNIT_SP, sp * 0.4f); v.setTextColor(t, accent); }
         // the font leaves blank space above and below capitals; at Large that pushed the second line out of a one-row widget
@@ -130,13 +141,19 @@ public class HudWidget extends AppWidgetProvider {
         for (int t : new int[] { R.id.hud_main, R.id.hud_sub }) v.setViewLayoutMargin(t, RemoteViews.MARGIN_TOP, tight, TypedValue.COMPLEX_UNIT_SP);
         if (open != null) v.setOnClickPendingIntent(R.id.hud_root, open); // each field of a custom widget has its own
         text(v, R.id.hud_main, main); text(v, R.id.hud_sub, sub);
-        m.updateAppWidget(id, v);
+        return v;
     }
 
     /** Text size, at most sp, at which a line of this many letters fits a widget this wide; a cut-off "100%" would read as 10. Width 0 is not known yet. */
     static float fit(float sp, int letters, int widthDp, float fontScale) {
         if (widthDp <= 0 || letters == 0) return sp;
         return Math.min(sp, Math.max(6, (widthDp - 24) / (0.62f * letters * fontScale))); // 24dp side padding; Space Mono letters are 0.612 em wide
+    }
+
+    /** Keeps the second line inside the widget at large font sizes: smaller text if there is no room, but never smaller than it looks at the normal font size. Height 0 is not known yet. */
+    static float fitHeight(float sp, int heightDp, float fontScale) {
+        if (fontScale <= 1 || heightDp <= 0) return sp;
+        return Math.min(sp, Math.max(sp / fontScale, (heightDp - 22) / (2.1f * fontScale))); // 12dp padding and the battery bar; Space Mono lines are 1.48 em high, the second one 0.4 of that
     }
 
     static String order(Context c, int id) { return prefs(c).getString(id + "order", "0234"); }

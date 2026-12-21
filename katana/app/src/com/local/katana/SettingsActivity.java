@@ -20,6 +20,7 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
@@ -36,12 +37,12 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import org.json.JSONObject;
 public class SettingsActivity extends Activity {
     private static final int MAIN = 0, THEME = 1, HOME = 2, SLASH = 3, REACTIVE = 4, CUTS = 5, LOADOUTS = 6, ACCESS = 7;
@@ -73,7 +74,8 @@ public class SettingsActivity extends Activity {
         // target SDK 35 draws edge to edge, so keep content clear of the status and navigation bars
         sv.setOnApplyWindowInsetsListener((v, in) -> {
             android.graphics.Insets s = in.getInsets(WindowInsets.Type.systemBars());
-            list.setPadding(dp(16) + s.left, s.top + dp(48), dp(16) + s.right, s.bottom + dp(32));
+            sv.setPadding(0, s.top, 0, 0); // rows are cut off below the status bar instead of scrolling under it
+            list.setPadding(dp(16) + s.left, dp(48), dp(16) + s.right, s.bottom + dp(32));
             return in;
         });
         setContentView(sv);
@@ -133,9 +135,9 @@ public class SettingsActivity extends Activity {
         section(null,
                 link(R.drawable.ic_slash, SLASH, "When it plays, speed and style"),
                 link(R.drawable.ic_glow, REACTIVE, "Battery, weather, time"),
-                link(R.drawable.ic_gesture, CUTS, "Actions for drawn cuts"));
+                link(R.drawable.ic_gesture, CUTS, "Swipe diagonally on the home screen to open things"));
         section(null,
-                link(R.drawable.ic_layers, LOADOUTS, "Switch, export, import"),
+                link(R.drawable.ic_layers, LOADOUTS, "Save whole home screen setups and switch between them"),
                 row(R.drawable.ic_settings, PAGES[ACCESS], off == 0 ? "Home app, location, battery and dots" : off == 1 ? "1 needs attention" : off + " need attention", off == 0, chevron(), () -> open(ACCESS)));
     }
     private View link(int icon, int to, String summary) { return row(icon, PAGES[to], summary, true, chevron(), () -> open(to)); }
@@ -166,11 +168,13 @@ public class SettingsActivity extends Activity {
     }
 
     private void theme(SharedPreferences hp) {
-        boolean wall = hp.getBoolean(Theme.WALLPAPER, false);
+        boolean wall = Theme.fromWallpaper(hp, Theme.ACCENT) && Theme.fromWallpaper(hp, Theme.GLOW);
+        View both = toggle(hp, Theme.WALLPAPER, wall, "Colors from wallpaper", "Take accent and glow from the wallpaper");
+        both.setOnClickListener(v -> { ownColors(hp.edit()).putBoolean(Theme.WALLPAPER, !wall).apply(); render(); });
         section("Colors",
-                colorRow(hp, Theme.ACCENT, "Accent color", Theme.VIOLET, theme.accent, wall),
-                colorRow(hp, Theme.GLOW, "Glow color", Theme.PINK, theme.glow, wall),
-                toggle(hp, Theme.WALLPAPER, wall, "Colors from wallpaper", "Take accent and glow from the wallpaper"));
+                colorRow(hp, Theme.ACCENT, "Accent color", Theme.VIOLET, theme.accent),
+                colorRow(hp, Theme.GLOW, "Glow color", Theme.PINK, theme.glow),
+                both);
         section("Surfaces",
                 choiceRow(hp, Theme.GLASS, "Glass opacity", Theme.GLASSES),
                 choiceRow(hp, Theme.CORNERS, "Corner shape", Theme.SHAPES),
@@ -180,10 +184,13 @@ public class SettingsActivity extends Activity {
                         .setMessage("Go back to the default colors, glass and corners?")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Reset", (d, w) -> {
-                            hp.edit().remove(Theme.ACCENT).remove(Theme.GLOW).remove(Theme.WALLPAPER).remove(Theme.GLASS).remove(Theme.CORNERS).apply();
+                            ownColors(hp.edit()).remove(Theme.ACCENT).remove(Theme.GLOW).remove(Theme.WALLPAPER).remove(Theme.GLASS).remove(Theme.CORNERS).apply();
                             render();
                         }))));
     }
+
+    /** Clears the wallpaper setting of each single color, so the one for both counts again. */
+    private static SharedPreferences.Editor ownColors(SharedPreferences.Editor e) { return e.remove(Theme.ACCENT + Theme.WALLPAPER).remove(Theme.GLOW + Theme.WALLPAPER); }
 
     private void home(SharedPreferences hp) {
         SharedPreferences wp = getSharedPreferences("w", 0);
@@ -210,8 +217,8 @@ public class SettingsActivity extends Activity {
                         }))));
         Map<String, String> hidden = hiddenApps();
         section("App list",
-                row(0, "Hidden apps", hidden.isEmpty() ? "None" : String.join(", ", hidden.values()), true, chevron(), () -> {
-                    if (hidden.isEmpty()) { toast("Long-press an app in the app list to hide it"); return; }
+                hidden.isEmpty() ? row(0, "Hidden apps", "None. Long-press an app in the app list to hide it.", true, null, null)
+                : row(0, "Hidden apps", String.join(", ", hidden.values()), true, chevron(), () -> {
                     String[] keys = hidden.keySet().toArray(new String[0]);
                     Hud.show(Hud.dialog(this).setTitle("Tap an app to show it again")
                             .setItems(hidden.values().toArray(new String[0]), (d, w) -> { AppRepo.hide(this, keys[w], false); render(); }));
@@ -262,7 +269,7 @@ public class SettingsActivity extends Activity {
                         .setSingleChoiceItems(Slash.SPEEDS, sel, (d, w) -> { hp.edit().putInt(Slash.SPEED, Slash.MS[w]).apply(); d.dismiss(); render(); })
                         )),
                 row(0, "Color", sc == 0 ? "Same as the theme" : Hud.colorName(sc), true, swatch(sc == 0 ? theme.glow : Theme.readable(sc)), () -> Hud.show(
-                        Hud.pickColor(this, "Slash color", "Hex color, like #8F86FF. Dark colors are lightened to stay visible.", sc == 0 ? null : sc, Hud::show, v -> { hp.edit().putInt(Slash.COLOR, v).apply(); render(); })
+                        Hud.pickColor(this, "Slash color", "Dark colors are lightened to stay visible.", sc == 0 ? null : sc, null, Hud::show, v -> { hp.edit().putInt(Slash.COLOR, v).apply(); render(); })
                                 .setNeutralButton("Same as the theme", (d, w) -> { hp.edit().remove(Slash.COLOR).apply(); render(); }))),
                 choiceRow(hp, Slash.ANGLE, "Angle", Slash.ANGLES),
                 choiceRow(hp, Slash.SPARKS, "Sparks", Slash.AMOUNTS),
@@ -323,28 +330,41 @@ public class SettingsActivity extends Activity {
     private View cutRow(SharedPreferences hp, HomeStore store, int i) {
         String key = Slash.CUTS[i], now = hp.getString(key, null), label = now == null ? "Not set" : actionLabel(this, repo, store, now);
         return row(0, Slash.CUT_NAMES[i], label == null ? "Unavailable, tap to set again" : label, label != null, chevron(), () ->
-                pickAction(this, repo, store, "Cut " + Slash.CUT_NAMES[i].toLowerCase(Locale.ROOT), Hud::show, action -> { hp.edit().putString(key, action).apply(); render(); })); // null clears it
+                pickAction(this, repo, store, "Cut " + Slash.CUT_NAMES[i].toLowerCase(Locale.ROOT), now, Hud::show, action -> { hp.edit().putString(key, action).apply(); render(); })); // null clears it
     }
-    /** Picks what a cut or a swipe on an icon does: nothing (null), or an app, one of its shortcuts, a folder, or a loadout. */
-    static void pickAction(Context c, AppRepo repo, HomeStore store, String title, Consumer<AlertDialog.Builder> show, Consumer<String> then) {
-        List<String> names = new ArrayList<>(), keys = new ArrayList<>();
-        names.add("Nothing"); keys.add(null);
-        for (Map.Entry<String, HomeStore.Folder> f : store.folders.entrySet()) { names.add("Folder: " + f.getValue().name); keys.add(f.getKey()); }
+    /** Picks what a cut or a swipe on an icon does: nothing (null), or an app, one of its shortcuts, a folder, or a loadout. now is what it does already. */
+    static void pickAction(Context c, AppRepo repo, HomeStore store, String title, String now, Function<AlertDialog.Builder, AlertDialog> show, Consumer<String> then) {
+        List<Picker.Row> rows = new ArrayList<>();
+        rows.add(new Picker.Row("Nothing", null, "Nothing", now == null, () -> icon(c, R.drawable.ic_clear), () -> then.accept(null)));
+        for (Map.Entry<String, HomeStore.Folder> f : store.folders.entrySet())
+            rows.add(new Picker.Row(f.getValue().name, "Folder", "Folder " + f.getValue().name, f.getKey().equals(now), () -> icon(c, R.drawable.ic_folder), () -> then.accept(f.getKey())));
         List<JSONObject> loadouts = Loadouts.list(c, store.loadout);
-        if (loadouts.size() > 1) for (JSONObject l : loadouts) { names.add("Loadout: " + l.optString("name")); keys.add(Loadouts.CUT + l.optString("id")); }
-        int first = keys.size();
-        for (AppRepo.App a : repo.apps) { names.add(a.label); keys.add(a.key); }
-        show.accept(Hud.dialog(c).setTitle(title).setItems(names.toArray(new String[0]), (d, w) -> {
-            AppRepo.App a = w < first ? null : repo.byKey.get(keys.get(w)); // null too if uninstalled meanwhile
-            List<ShortcutInfo> sc = a == null ? Collections.emptyList() : repo.shortcuts(a);
-            if (sc.isEmpty()) { then.accept(keys.get(w)); return; }
-            String[] items = new String[sc.size() + 1];
-            items[0] = "Open " + a.label;
-            for (int k = 0; k < sc.size(); k++) items[k + 1] = sc.get(k).getShortLabel().toString();
-            show.accept(Hud.dialog(c).setTitle(a.label).setItems(items, (d2, k) ->
-                    then.accept(k == 0 ? a.key : Slash.SHORTCUT + sc.get(k - 1).getPackage() + "/" + sc.get(k - 1).getId())));
-        }));
+        if (loadouts.size() > 1) for (JSONObject l : loadouts) {
+            String key = Loadouts.CUT + l.optString("id"), name = l.optString("name");
+            rows.add(new Picker.Row(name, "Loadout", "Loadout " + name, key.equals(now), () -> icon(c, R.drawable.ic_layers), () -> then.accept(key)));
+        }
+        String[] names = new String[repo.apps.size()], packages = new String[names.length];
+        for (int i = 0; i < names.length; i++) { names[i] = repo.apps.get(i).label; packages[i] = repo.apps.get(i).info.getComponentName().getPackageName(); }
+        String[] hints = Picker.hints(names, packages);
+        String shortcut = now != null && now.startsWith(Slash.SHORTCUT) ? now.substring(Slash.SHORTCUT.length()) : null, label = shortcut == null ? null : repo.shortcutLabel(shortcut);
+        boolean marked = false; // a saved shortcut names only the package, so its first app is marked
+        for (int i = 0; i < names.length; i++) {
+            AppRepo.App a = repo.apps.get(i);
+            boolean uses = !marked && shortcut != null && shortcut.startsWith(packages[i] + "/");
+            marked |= uses;
+            String sub = uses && label != null ? hints[i] == null ? label : label + ", " + hints[i] : hints[i];
+            rows.add(new Picker.Row(a.label, sub, a.label, uses || a.key.equals(now), () -> a.info.getIcon(0), () -> {
+                List<ShortcutInfo> sc = repo.shortcuts(a);
+                if (sc.isEmpty()) { then.accept(a.key); return; }
+                String[] items = new String[sc.size() + 1], keys = new String[items.length];
+                items[0] = "Open " + a.label; keys[0] = a.key;
+                for (int k = 1; k < items.length; k++) { ShortcutInfo s = sc.get(k - 1); items[k] = s.getShortLabel().toString(); keys[k] = Slash.SHORTCUT + s.getPackage() + "/" + s.getId(); }
+                show.apply(Hud.dialog(c).setTitle(a.label).setSingleChoiceItems(items, Arrays.asList(keys).indexOf(now), (d, k) -> { d.dismiss(); then.accept(keys[k]); }));
+            }));
+        }
+        Picker.show(c, title, "Search apps", "No apps found", 40, 40, rows, show);
     }
+    private static Drawable icon(Context c, int id) { Drawable d = c.getDrawable(id).mutate(); d.setTint(Theme.now(c).accent); return d; }
     /** Name of an action's app, shortcut, folder or loadout, or null if it is gone. */
     static String actionLabel(Context c, AppRepo repo, HomeStore store, String action) {
         if (action.startsWith(Slash.SHORTCUT)) return repo.shortcutLabel(action.substring(Slash.SHORTCUT.length()));
@@ -413,7 +433,7 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** Icon in a tinted circle (0 for none), title and summary, trailing view. A summary that needs action shows in the glow color. */
+    /** Icon in a tinted circle (0 for none), title and summary, trailing view (or null). A summary that needs action shows in the glow color. tap is null for a row that only tells something. */
     private View row(int icon, String title, String summary, boolean ok, View trailing, Runnable tap) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -435,8 +455,8 @@ public class SettingsActivity extends Activity {
         s.setPadding(0, dp(2), 0, 0);
         t.addView(s);
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        r.addView(trailing);
-        r.setOnClickListener(v -> tap.run());
+        if (trailing != null) r.addView(trailing);
+        if (tap != null) r.setOnClickListener(v -> tap.run());
         return r;
     }
 
@@ -462,13 +482,17 @@ public class SettingsActivity extends Activity {
                 .setSingleChoiceItems(names, at, (d, w) -> { hp.edit().putInt(key, w).apply(); d.dismiss(); render(); })));
     }
 
-    /** Theme color row: a preset or any hex color. Picking one turns wallpaper colors off. */
-    private View colorRow(SharedPreferences hp, String key, String title, int def, int shown, boolean wall) {
+    /** Theme color row: the wallpaper's color, a preset or any other. The other theme color stays as it is. */
+    private View colorRow(SharedPreferences hp, String key, String title, int def, int shown) {
         int c = hp.getInt(key, def);
-        return row(0, title, wall ? "From the wallpaper" : Hud.colorName(c), true, swatch(shown), () -> Hud.show(Hud.pickColor(this, title,
-                "Hex color, like #8F86FF. Dark colors are lightened to stay readable.", wall ? null : c, Hud::show, v -> pick(hp, key, v))));
+        boolean wall = Theme.fromWallpaper(hp, key);
+        return row(0, title, wall ? "From wallpaper" : Hud.colorName(c), true, swatch(shown), () -> Hud.show(Hud.pickColor(this, title,
+                "Dark colors are lightened to stay readable.", wall ? null : c, wall, Hud::show, v -> {
+                    SharedPreferences.Editor e = hp.edit().putBoolean(key + Theme.WALLPAPER, v == null);
+                    if (v != null) e.putInt(key, v);
+                    e.apply(); render();
+                })));
     }
-    private void pick(SharedPreferences hp, String key, int color) { hp.edit().putInt(key, color).remove(Theme.WALLPAPER).apply(); render(); }
 
     /** Home grid columns or rows. Checks the saved layout fits, then asks the launcher to move it, so its own copy of home stays the only writer. */
     private View gridRow(SharedPreferences hp, boolean cols) {
