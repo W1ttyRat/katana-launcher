@@ -85,7 +85,7 @@ The APK also works as an icon theme in Nova Launcher, with the white hairline st
 
 Long-press an empty spot on the home screen to add a widget, add or remove a page, or open Settings. When the home screen is full, the next app or widget you add gets a new page by itself. To move an icon or widget to another page, drag it to the side of the screen and hold it there. Settings also opens from the gear next to search in the app list, or from the Katana Settings app.
 
-Cut gestures are set in Settings > Cut gestures. A direction that is set also catches page swipes, app list swipes and scrolling in a widget that are slanted that way, so keep those straight.
+Cut gestures are set in Settings > Cut gestures. A direction that is set also catches page swipes, app list swipes, icon swipes and scrolling in a widget that are slanted that way, so keep those straight.
 
 To give an app a swipe action, long-press it on the home screen or in the dock and tap "Swipe down". Pick "Nothing" to clear it. Each loadout has its own, and removing the app from the home screen clears it.
 
