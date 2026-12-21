@@ -60,6 +60,8 @@ adb shell am start -a android.intent.action.VIEW -d "market://details?id=<pkg>"
 - After uninstall, expect it gone from the app list and its home cell empty, without a restart.
 - After reinstalling from the Play Store, expect it back in the app list and back in its home cell.
 - From the app menu, tap "Uninstall". Expect the system uninstall dialog; system apps have no Uninstall item.
+- Open the app menu from the home screen, dock, a folder and the app list. Expect Home, Back and a tap outside to close it, and moving the finger right after the long press to drag the icon.
+- Set the font size to its largest and open the app menu in the app list. Expect "Hide from app list" in full and a long menu to scroll on screen.
 
 ## 7. Screen rotation lock
 
