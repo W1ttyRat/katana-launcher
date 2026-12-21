@@ -348,7 +348,7 @@ public class LauncherActivity extends Activity {
         gestures = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
                 if (railTouch || menu != null || folderKey != null || Math.abs(vy) < Math.abs(vx) || Math.abs(vy) < 1500) return false;
-                if (!drawerOpen && vy < 0) showDrawer(true);
+                if (!drawerOpen && vy < 0) { swiped = true; showDrawer(true); }
                 else if (!drawerOpen && home.swipes.containsKey(downApp) && e2.getY() - cutY > Math.abs(e2.getX() - cutX)) { // down as a whole, not a page swipe that ends downwards
                     swiped = true; runAction(home.swipes.get(downApp));
                 }
@@ -363,7 +363,7 @@ public class LauncherActivity extends Activity {
         if (cut(e)) return true;
         swiped = false;
         gestures.onTouchEvent(e);
-        if (swiped) e.setAction(MotionEvent.ACTION_CANCEL); // a short swipe ends on the icon, which must not count as a tap too
+        if (swiped) e.setAction(MotionEvent.ACTION_CANCEL); // a short swipe ends on the icon or widget it started on, which must not count as a tap too
         return super.dispatchTouchEvent(e);
     }
 
