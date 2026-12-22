@@ -10,7 +10,7 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 
 <p align="center">
   <img src="docs/images/home.jpg" width="32%" alt="Home screen with clock, battery and weather widgets, glass app icons, a folder and the dock">
-  <img src="docs/images/widgets.jpg" width="32%" alt="All six Katana widgets placed on the home grid">
+  <img src="docs/images/widgets.jpg" width="32%" alt="All seven Katana widgets placed on the home grid">
   <img src="docs/images/app-list.jpg" width="32%" alt="App list with recently used apps on top, the A-Z letter rail on the right and the settings gear next to search">
 </p>
 
@@ -18,13 +18,18 @@ Built for and tested on a Xiaomi 15T (HyperOS 3, Android 16). Needs Android 12 o
 
 | Find an app | Cut to open | Switch loadout | Sheathed app |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/images/app-list.gif" width="200" alt="Swiping up to open the app list and searching for an app"> | <img src="docs/images/cut-gesture.gif" width="200" alt="A diagonal cut across the home screen opening the calculator"> | <img src="docs/images/loadout.gif" width="200" alt="A diagonal cut switching from the violet Main loadout to the cyan Night loadout"> | <img src="docs/images/sheathed.gif" width="200" alt="Tapping a dimmed icon and slashing across it to open the app"> |
+| <img src="docs/images/app-list.gif" width="200" alt="Swiping up to open the app list and searching for an app"> | <img src="docs/images/cut-gesture.gif" width="200" alt="A diagonal cut across the home screen opening the Work folder"> | <img src="docs/images/loadout.gif" width="200" alt="A diagonal cut switching from the violet Main loadout to the cyan Night loadout"> | <img src="docs/images/sheathed.gif" width="200" alt="Tapping a dimmed icon and slashing across it in the dialog that opens"> |
 | Swipe up for all apps, then type to search. | Draw a diagonal cut to open an app, shortcut or folder. | Change layout, dock, colors and icon borders at once. | Distracting apps open only after a slash or a tap on Open. |
 
 | App menu | Custom apps | Reactive glow |
 |:---:|:---:|:---:|
-| <img src="docs/images/app-menu.jpg" width="260" alt="Long-press menu of Chrome with its shortcuts, Remove, Customize, Sheathe and App info"> | <img src="docs/images/custom-apps.jpg" width="260" alt="Three apps with their own names, borders and glow colors"> | <img src="docs/images/reactive-glow.jpg" width="260" alt="Screen edges and dock frame glowing pink while charging"> |
-| Long-press an app for its shortcuts and options. | Give an app its own name, image, border and glow. | The edges react to battery, charging, weather and time. |
+| <img src="docs/images/app-menu.jpg" width="260" alt="Long-press menu of an app with Remove, Swipe down, Customize, Sheathe, Daily limit, App info and Uninstall"> | <img src="docs/images/custom-apps.jpg" width="260" alt="Three apps with their own names, borders and glow colors"> | <img src="docs/images/reactive-glow.jpg" width="260" alt="Screen edges and dock frame glowing pink while charging"> |
+| Long-press an app for its options, and its shortcuts when Katana is the home app. | Give an app its own name, image, border and glow. | The edges react to battery, charging, weather and time. |
+
+| Quick commands | Home menu | First-use tutorial |
+|:---:|:---:|:---:|
+| <img src="docs/images/quick-command.jpg" width="260" alt="Typing 12*8 in the app list search shows the result 96 on top"> | <img src="docs/images/home-menu.jpg" width="260" alt="Home screen menu with Add widget, Wallpaper, Settings and Add page"> | <img src="docs/images/tutorial.jpg" width="260" alt="Tutorial card above the dock explaining the swipe up"> |
+| Calculate, set a timer or open a system control from the search. | Long-press an empty spot on the home screen. | Three short steps on a new install. |
 
 The cut, loadout and sheathed clips are slowed down.
 
@@ -40,9 +45,10 @@ The cut, loadout and sheathed clips are slowed down.
 - **Daily limits:** for any app, sheathed or not.
 - **Custom apps:** name, image, border style, glow color and slash style per app. Each one can be reset.
 - **Notification dots:** on apps and folders, off until you allow notification access. Only app names are read, and nothing leaves the phone.
-- **Widgets:** six of Katana's own, plus widgets from any other app. Move and resize them on the grid.
+- **Widgets:** seven of Katana's own, plus widgets from any other app. Move and resize them on the grid.
 - **Icons:** every app icon is drawn on a glass tile, with six border styles and four sizes. No icon pack needed.
 - **Themes:** accent and glow color, each a preset, your own or from the wallpaper, plus glass opacity and corner shape. One tap resets it all.
+- **Fonts:** four built-in choices, or your own TTF or OTF file.
 - **Blade slash:** plays when you open the app list, launch an app, return home or open a menu. Each one can be turned off, and the speed, color, angle and sparks are adjustable. Haptics and a sound are optional.
 - **Reactive glow:** red on low battery, a pulse while charging, and colors for weather and time of day. Each one is off until you turn it on.
 - **Backup:** export the home screen, folders, settings, custom apps and loadouts to a file and import it again.
@@ -63,7 +69,7 @@ The cut, loadout and sheathed clips are slowed down.
 All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Tapping one opens the matching app: alarms for the time, the calendar for the date, the battery page, or your weather app. The neon clock opens the calendar, or your weather app from the temperature. Fields of a custom widget each open their own. Settings > Home screen > Temperature unit picks °, °C or °F. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access. Steps are counted from when you add the field and need physical activity access; RAM, steps and network speed update every 3 seconds while the home screen is visible.
 
 <p align="center">
-  <img src="docs/images/widget-picker.jpg" width="32%" alt="Widget picker with a search field and the app icon next to each widget">
+  <img src="docs/images/widget-picker.jpg" width="32%" alt="Widget picker with a search field and a preview, size and description of each widget">
 </p>
 
 To add one, long-press an empty spot on the home screen and tap "Add widget". Search matches widget and app names.
@@ -80,7 +86,7 @@ The APK also works as an icon theme in Nova Launcher, with the white hairline st
 
 <p align="center">
   <img src="docs/images/folder.jpg" width="32%" alt="Open folder on a glass panel over the dimmed home screen">
-  <img src="docs/images/settings.jpg" width="32%" alt="Katana settings with accent color, glow color, glass opacity and other appearance options">
+  <img src="docs/images/settings.jpg" width="32%" alt="Katana settings with a page for each topic, from Theme to System access">
   <img src="docs/images/icon-border.jpg" width="32%" alt="Icon border picker in a HUD-framed dialog">
 </p>
 
@@ -103,10 +109,10 @@ Importing a backup replaces the current layout. Widgets come back only if they a
 ## Blade slash
 
 <p align="center">
-  <img src="docs/images/slash.jpg" width="32%" alt="A glowing pink cut with sparks opening up the home screen">
+  <img src="docs/images/slash.jpg" width="32%" alt="A glowing pink cut with sparks opening the app list over the home screen">
 </p>
 
-The cut that plays when you return home, caught halfway.
+The cut that opens the app list, caught halfway.
 
 ## Theme
 
@@ -126,7 +132,7 @@ Labels, menus and HUD readouts use Chakra Petch. Settings > Theme > Font also of
 
 ## Download
 
-Get the APK from [Releases](https://github.com/W1ttyRat/katana-launcher/releases), allow installs from unknown sources and open it. Then open Katana Settings, tap "Default home app" and pick Katana. Releases are test builds signed with a debug key.
+Get the APK from [Releases](https://github.com/W1ttyRat/katana-launcher/releases), allow installs from unknown sources and open it. Then open Katana Settings, tap "Default home app" and pick Katana. Releases are test builds signed with a debug key. The latest one, v0.2.0, is older than this page, so build from source to get everything shown here.
 
 ## Build from source
 
