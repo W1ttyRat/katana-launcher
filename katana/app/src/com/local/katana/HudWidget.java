@@ -92,13 +92,15 @@ public class HudWidget extends AppWidgetProvider {
         for (int k = 0; k < KINDS.length; k++) if (widget.equals(new ComponentName(c, KINDS[k]))) return views(c, k, AppWidgetManager.INVALID_APPWIDGET_ID, o);
         return null;
     }
+    /** The glass all rectangular Katana widgets share. */
+    static void panel(RemoteViews v, Theme t) { t.panel(v, new int[] { t.glass(0x66), t.glass(0x66) }, t.corners == Theme.ROUNDED ? 28 : 4, 0x73); }
     private static RemoteViews views(Context c, int k, int id, Bundle o) {
         SharedPreferences p = prefs(c);
         Theme th = Theme.now(c);
         int size = SP[p.getInt(id + "size", 1)], f = p.getInt(id + "fields", ~0), pick = p.getInt(id + "accent", 0), accent = pick == 0 ? th.accent : pick == 1 ? th.glow : COLORS[pick];
         boolean f0 = (f & 1) != 0, f1 = (f & 2) != 0, f2 = (f & 4) != 0;
         RemoteViews v = new RemoteViews(c.getPackageName(), th.layout(R.layout.widget_hud, R.layout.widget_hud_plain));
-        th.panel(v, new int[] { th.glass(0x66), th.glass(0x66) }, th.corners == Theme.ROUNDED ? 28 : 4, 0x73);
+        panel(v, th);
         v.setInt(R.id.hud_root, "setGravity", GRAVITY[p.getInt(id + "align", 0)] | Gravity.CENTER_VERTICAL);
         String main = null, sub = null;
         PendingIntent open = null;

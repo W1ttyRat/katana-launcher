@@ -12,10 +12,8 @@
     </style>
     <style name="Glow.Neon" parent="">
         <item name="glowMain">#FF8F86FF</item>
-        <item name="glowSoft">#99FF2D8A</item>
     </style>
     <style name="Glow.Plain" parent="">
         <item name="glowMain">#80FFFFFF</item>
-        <item name="glowSoft">#4DFFFFFF</item>
     </style>
 </resources>

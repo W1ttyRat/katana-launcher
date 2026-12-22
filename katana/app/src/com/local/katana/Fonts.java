@@ -56,7 +56,7 @@ final class Fonts {
     }
 
     /**
-     * Sets the picked font on the text in v, now and as views are added later. Other apps' widgets and the large time of the Katana clock keep their own.
+     * Sets the picked font on the text in v, now and as views are added later. Other apps' widgets keep their own.
      * shortcut: widgets on another launcher always show the default font, add a layout per bundled font if that matters
      */
     static void watch(View v) {
@@ -80,7 +80,7 @@ final class Fonts {
             if (p == null || !p.provider.getPackageName().equals(v.getContext().getPackageName())) return;
             widget = true;
         }
-        if (v instanceof TextView && v.getId() != R.id.clock_time) {
+        if (v instanceof TextView) {
             TextView t = (TextView) v;
             t.setTypeface(font, t.getTypeface() == null ? Typeface.NORMAL : t.getTypeface().getStyle()); // keeps bold
             if (widget) t.setTextScaleX(squeeze);
