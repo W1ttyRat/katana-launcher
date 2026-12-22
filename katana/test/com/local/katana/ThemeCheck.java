@@ -12,7 +12,7 @@ public class ThemeCheck {
         Theme t = new Theme(Theme.VIOLET, Theme.PINK, 0, 0);
         Assert.assertEquals(Theme.VIOLET, t.accent);
         Assert.assertEquals(Theme.PINK, t.glow);
-        Assert.assertArrayEquals(new int[] { 0x2E0D0E14, 0x4D8F86FF }, t.cardColors()); // same as bg_card.xml
+        Assert.assertArrayEquals(new int[] { 0x2E0D0E14, 0x4D8F86FF }, t.cardColors());
         Assert.assertEquals(0x660D0E14, t.glass(0x66));
     }
     @Test public void anyColorReadable() {

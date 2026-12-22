@@ -81,7 +81,7 @@ adb shell settings put system accelerometer_rotation 1
 ## 8. HUD styling
 
 - Expect Chakra Petch on home labels, the dock, the app list, folders, menus, dialogs and Settings.
-- Settings > Theme > Font: pick each font. Expect Settings to change at once, and home labels, the app list, menus, dialogs and HUD widgets on returning home. The large time of the Katana clock and other apps' widgets keep their own font.
+- Settings > Theme > Font: pick each font. Expect Settings to change at once, and home labels, the app list, menus, dialogs and Katana widgets on returning home. Other apps' widgets keep their own font.
 - Font > Import file: pick a TTF or OTF. Expect it applied and listed as "Imported font", also after a force-stop. Pick a photo instead: expect a message and no change.
 - Expect the dock in a violet frame and the Remove bar in a pink frame, both with angled corner brackets; dialogs on an opaque violet frame.
 - In Settings > Theme, Scanlines is off on a fresh install. Turn it on, go home: expect faint horizontal lines over the whole screen, and taps, drags and drops still work through them.
@@ -90,7 +90,7 @@ adb shell settings put system accelerometer_rotation 1
 ## 9. HUD widgets
 
 - Add HUD time, HUD battery, HUD weather and HUD next alarm. Expect time and date, a 10-segment bar with percent and status, temperature and condition (after the first weather fetch), next alarm time.
-- Tap each Katana widget. Expect the clocks and next alarm to open the alarms, a date the calendar, battery the battery page, and a temperature the weather app (Katana Settings while there is no temperature). In a custom widget each field opens its own app or page.
+- Tap each Katana widget. Expect the neon clock to open the calendar everywhere except on its temperature, the other clocks and next alarm the alarms, a date the calendar, battery the battery page, and a temperature the weather app (Katana Settings while there is no temperature). In a custom widget each field opens its own app or page.
 - Settings: open each page, go back with the title and with the back gesture. Expect the main page, and from there the home screen.
 - Plug in the charger: expect "CHARGING" and the lit segments pulsing; unplug: expect a still bar.
 - Set or change an alarm in the clock app, go home: expect HUD next alarm to show it (weekday added when not today).
