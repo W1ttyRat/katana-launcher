@@ -60,7 +60,7 @@ The cut, loadout and sheathed clips are slowed down.
 | HUD next alarm | 2x1 | Next alarm or calendar event, whichever is sooner (events need calendar access) |
 | HUD custom | 3x2 | Fields you add, remove and reorder under Style > Fields: time, date, battery, RAM, storage, steps, network speed, weather, next alarm |
 
-All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Tapping one opens the matching app: alarms for the time, the calendar for the date, the battery page, or your weather app. Fields of a custom widget each open their own. Settings > Home screen > Temperature unit picks °, °C or °F. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access. Steps are counted from when you add the field and need physical activity access; RAM, steps and network speed update every 3 seconds while the home screen is visible.
+All of them can be resized. HUD widgets also have a Style menu for text size, alignment, accent color and which fields show. Tapping one opens the matching app: alarms for the time, the calendar for the date, the battery page, or your weather app. The neon clock opens the calendar, or your weather app from the temperature. Fields of a custom widget each open their own. Settings > Home screen > Temperature unit picks °, °C or °F. Weather comes from [Open-Meteo](https://open-meteo.com) and needs location access. Steps are counted from when you add the field and need physical activity access; RAM, steps and network speed update every 3 seconds while the home screen is visible.
 
 <p align="center">
   <img src="docs/images/widget-picker.jpg" width="32%" alt="Widget picker with a search field and the app icon next to each widget">
